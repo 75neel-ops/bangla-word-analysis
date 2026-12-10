@@ -763,6 +763,83 @@ if submitted:
 if st.session_state.get("analysis_error"):
     st.error(st.session_state["analysis_error"])
 
+def classify_source_hint(url: str) -> str:
+    """Classify a URL by visible domain pattern only; this is not a reliability verdict."""
+    host = (urlparse(url).hostname or "").lower()
+    if not host:
+        return "Unknown domain"
+    if host.endswith((".gov", ".gov.in", ".gov.uk", ".gov.bd")):
+        return "Government domain"
+    if host.endswith((".edu", ".ac.in", ".ac.uk", ".edu.bd")):
+        return "Academic institution domain"
+    if host in ("doi.org", "www.doi.org") or "crossref.org" in host:
+        return "DOI / scholarly identifier"
+    if any(token in host for token in ("jstor.org", "academic.oup.com", "cambridge.org", "brill.com", "springer.com", "tandfonline.com", "wiley.com", "sciencedirect.com")):
+        return "Academic publisher / research platform"
+    if any(token in host for token in ("archive.org", " hathitrust.org", "books.google.", "eebo")):
+        return "Digital archive / library platform"
+    if any(token in host for token in ("blogspot.", "wordpress.com", "medium.com", "wikipedia.org")):
+        return "General / community reference site"
+    return "Unclassified domain"
+
+
+def render_claim_evidence_ledger(data: dict, sources: list, language: str = "Bengali"):
+    """Turn evidence-panel bullets into a transparent claim-to-citation ledger."""
+    bengali = language == "Bengali"
+    evidence = data.get("evidence_panel") or data.get("reliability_note") or ""
+    source_by_url = {item.get("url", "").rstrip(".,;:!?)]}"): item for item in sources if item.get("url")}
+    rows = []
+    for raw in evidence.splitlines():
+        line = raw.strip()
+        if not line or not re.match(r"^(?:[-*•]|\d+[.)])\s+", line):
+            continue
+        urls = re.findall(r"https?://\S+", line)
+        confidence_match = re.search(r"(Established|Probable|Debated|Disputed|Speculative|Unverified|No evidence found)", line, re.I)
+        claim = re.sub(r"^(?:[-*•]|\d+[.)])\s+", "", line)
+        claim = re.sub(r"https?://\S+", "[URL]", claim).strip()
+        if len(claim) > 360:
+            claim = claim[:357] + "..."
+        for url in urls:
+            url = url.rstrip(".,;:!?)]}")
+            matched = source_by_url.get(url.rstrip("/"))
+            rows.append({
+                "claim": claim,
+                "confidence": confidence_match.group(1) if confidence_match else ("Not stated" if not bengali else "উল্লেখ নেই"),
+                "url": url,
+                "citation_match": bool(matched),
+                "title": matched.get("title", "") if matched else "",
+                "domain_hint": classify_source_hint(url),
+            })
+        if not urls:
+            rows.append({
+                "claim": claim,
+                "confidence": confidence_match.group(1) if confidence_match else ("Not stated" if not bengali else "উল্লেখ নেই"),
+                "url": "",
+                "citation_match": False,
+                "title": "",
+                "domain_hint": "No URL supplied",
+            })
+    heading = "দাবি-ভিত্তিক প্রমাণ তালিকা" if bengali else "Claim-by-claim evidence ledger"
+    with st.expander(heading, expanded=False):
+        st.caption(
+            "এটি evidence panel-এর দাবিগুলিকে সাজিয়ে দেখায়। Domain label কেবল URL-এর ধরন সম্পর্কে ইঙ্গিত; এটি উৎসের মান, বক্তব্যের সত্যতা বা উদ্ধৃতির যথার্থতা যাচাই করে না।"
+            if bengali else
+            "This organises claims from the evidence panel. Domain labels are hints based on the URL only; they do not verify source quality, claim accuracy or quotation authenticity."
+        )
+        if not rows:
+            st.info("প্রমাণ-প্যানেলে আলাদা দাবি-বুলেট পাওয়া যায়নি।" if bengali else "No separately formatted claim bullets were found in the evidence panel.")
+        for index, row in enumerate(rows, 1):
+            st.markdown(f"**{index}. {row['claim']}**")
+            cols = st.columns(2)
+            cols[0].caption(("বিশ্বাসমাত্রা: " if bengali else "Confidence: ") + row["confidence"])
+            cols[1].caption(("Citation match: " if bengali else "Citation match: ") + ("হ্যাঁ" if row["citation_match"] else "না" if bengali else "Yes" if row["citation_match"] else "No"))
+            if row["url"]:
+                st.markdown(f"- [{row['title'] or row['url']}]({row['url']})")
+                st.caption(("Domain hint: " if bengali else "Domain hint: ") + row["domain_hint"])
+            else:
+                st.caption("এই দাবির পাশে URL দেওয়া হয়নি।" if bengali else "No URL was supplied beside this claim.")
+
+
 def render_analysis(result_key: str, section_title: str, language: str = "Bengali"):
     if not st.session_state.get(result_key):
         return
@@ -782,6 +859,8 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
             st.caption("Deep Research: দাবি-ভিত্তিক প্রমাণ, বিরোধী মত ও অনিশ্চয়তার বিস্তারিত মূল্যায়ন।")
         evidence_text = data.get("evidence_panel") or data.get("reliability_note") or "প্রমাণের পর্যাপ্ত বিবরণ পাওয়া যায়নি।"
         st.markdown(evidence_text)
+        if result_mode != "Quick":
+            render_claim_evidence_ledger(data, sources, language)
         if result_mode != "Quick":
             # Only match URLs that are both mentioned for a claim and returned by Google grounding.
             urls_mentioned = set(re.findall(r"https?://[^\s)\]>]+", evidence_text))
