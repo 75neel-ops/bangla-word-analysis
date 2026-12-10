@@ -262,16 +262,18 @@ def explore_historical_text(word: str, language: str = "Bengali"):
         "required": ["search_scope", "findings", "unverified_leads", "no_result_note", "limitations"]}
     prompt = (
         f'Search for exact {language} word "{word}" in digitised historical texts. '
-        "For Bengali, prioritise Charyapada editions, medieval Bengali literature, Mangal-kavya, Vaishnava texts, early printed books, historical dictionaries and academic digital text collections. "
-        "Return concise Bengali Markdown in JSON string fields. List each occurrence separately with exact original form, short quotation only if visible in a reliable digitised source, author/work, date and basis, edition/editor/publisher, page/verse/line/folio if visible, source URL, context and evidence status. "
-        "Never invent quotations, dates, pages, authors, spellings or URLs. A dictionary headword is not a dated primary-text occurrence. Distinguish primary text, scholarly edition, catalogue and secondary discussion. "
-        "If no verifiable passage is found, say so. Keep unverified leads separate. State that web search is not exhaustive and no result does not prove historical absence."
+        "Run a broad, multi-angle search rather than stopping after the first two examples. Search separately across: Charyapada; early and medieval Bengali poetry; Mangal-kavya; Vaishnava and Shakta literature; narrative and folk literature; prose and letters; early printed Bengali books and newspapers; historical dictionaries; scholarly editions; academic articles and digitised text repositories. "
+        "Search the exact modern spelling and plausible historically attested spelling variants, inflected forms and orthographic variants. Do not invent variants: explain the basis for each searched variant. Search for quotations and concordance/context passages, not only dictionary entries or general pages. "
+        "Aim to return 8-15 distinct, independently traceable occurrences when the available evidence genuinely supports that many. Cover different periods and genres. If fewer than 8 can be verified, return all that can be verified and explicitly state that the evidence found is limited; never pad the list with guesses or duplicate passages. "
+        "For every occurrence, list: exact original form; short quotation only when visible in the source; author/work; date or date range and the basis for dating; genre/period; edition/editor/publisher; page/verse/line/folio if visible; direct source URL; contextual meaning; and evidence class (primary text, scholarly edition, catalogue, secondary discussion, or unverified lead). Group findings chronologically and avoid counting the same passage in multiple editions as independent occurrences. "
+        "Never invent quotations, dates, pages, authors, spellings, manuscript shelfmarks or URLs. A dictionary headword is not a dated primary-text occurrence. Distinguish an original primary text from a modern edition, catalogue record and secondary discussion. If a source only mentions the word without showing the passage, do not present it as a quotation or verified occurrence. "
+        "Keep unverified leads in a separate section. Include a search coverage note listing periods, genres, spelling variants and repository types actually searched, and identify important gaps. State that web search is not an exhaustive corpus search and no result does not prove historical absence."
     )
     payload = {"model": MODEL, "input": prompt, "tools": [{"type": "google_search"}],
-        "generation_config": {"thinking_level": "low"},
+        "generation_config": {"thinking_level": "medium"},
         "response_format": {"type": "text", "mime_type": "application/json", "schema": schema}}
     try:
-        response = requests.post(API_URL, headers={"Content-Type": "application/json", "x-goog-api-key": api_key}, json=payload, timeout=120)
+        response = requests.post(API_URL, headers={"Content-Type": "application/json", "x-goog-api-key": api_key}, json=payload, timeout=180)
     except requests.RequestException as exc:
         raise RuntimeError("ঐতিহাসিক পাঠ্য অনুসন্ধানে Google API-তে সংযোগ করা যায়নি।") from exc
     try:
@@ -413,7 +415,7 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
 render_analysis("word_analysis", "বাংলা শব্দ বিশ্লেষণ")
 
 with st.expander("📜 Historical Text Explorer — ঐতিহাসিক পাঠ্য অনুসন্ধান", expanded=False):
-    st.write("বাংলা শব্দটি ডিজিটাইজড পুরোনো সাহিত্য, পুঁথি, ঐতিহাসিক অভিধান ও গবেষণা-সংগ্রহে খুঁজুন। এটি ওয়েব-ভিত্তিক অনুসন্ধান; সম্পূর্ণ corpus search নয়।")
+    st.write("বিভিন্ন যুগ, সাহিত্যধারা, বানানরূপ ও ডিজিটাইজড ঐতিহাসিক সংগ্রহে বিস্তৃত অনুসন্ধান করুন। পর্যাপ্ত প্রমাণ থাকলে ৮–১৫টি পৃথক ব্যবহার দেখাবে; কম পাওয়া গেলে জোর করে সংখ্যা পূরণ করবে না। এটি ওয়েব-ভিত্তিক অনুসন্ধান, সম্পূর্ণ corpus search নয়।")
     with st.form("historical-text-explorer-form", clear_on_submit=False):
         historical_word = st.text_input("যে বাংলা শব্দের প্রাচীন ব্যবহার খুঁজবেন", placeholder="যেমন: আলো", max_chars=80)
         historical_submit = st.form_submit_button("ঐতিহাসিক পাঠ্য খুঁজুন", type="primary", use_container_width=True)
