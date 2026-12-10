@@ -249,6 +249,27 @@ def analyze(word: str, language: str = "Bengali", mode: str = "Standard"):
     unique_sources = {source["url"]: source for source in sources}
     return data, list(unique_sources.values()), mode
 
+def render_corpus_sources(language: str):
+    """Show specialist corpus entry points and state their actual coverage."""
+    if language == "English":
+        st.markdown("**Specialist English corpora / গবেষণার সংগ্রহ**")
+        st.markdown(
+            "- [Helsinki Corpus browser](https://helsinkicorpus.arts.gla.ac.uk/) — Old, Middle and Early Modern English; access conditions may apply.\n"
+            "- [Helsinki Corpus documentation](https://varieng.helsinki.fi/CoRD/corpora/HelsinkiCorpus/) — corpus structure, period labels and metadata.\n"
+            "- [EEBO-TCP at University of Michigan](https://quod.lib.umich.edu/e/eebogroup/) — searchable early printed English texts.\n"
+            "- [Text Creation Partnership access and bulk-download guide](https://www.textpartnership.net/pages/faq.html) — public text downloads and reuse terms.\n"
+            "- [Penn Parsed Corpora of Historical English](https://penn-historical-corpora.uni-mannheim.de/) — historical English text and annotation resources."
+        )
+        st.caption("These are specialist source entry points, not live corpus API connections. Some corpora require academic access or have specific licences.")
+    else:
+        st.markdown("**বিশেষায়িত বাংলা পাঠ্য-সংগ্রহ**")
+        st.markdown(
+            "- [বিচিত্রা — বাংলা রচনা অনুসন্ধান](https://bichitra.jdvu.ac.in/search/bengali_search_bn.php) — রবীন্দ্রনাথের বাংলা রচনার মধ্যে শব্দ/বাক্যাংশ খোঁজার জন্য।\n"
+            "- [বিচিত্রা — পাণ্ডুলিপি ও পাঠের সংগ্রহ](https://bichitra.jdvu.ac.in/) — রবীন্দ্র-রচনার পাণ্ডুলিপি, প্রতিলিপি ও মুদ্রিত পাঠ; সমগ্র বাংলা সাহিত্যের corpus নয়।"
+        )
+        st.caption("বিচিত্রা রবীন্দ্র-রচনাকেন্দ্রিক সংগ্রহ। এটি সরাসরি এই অ্যাপের মধ্যে অনুসন্ধান করা হচ্ছে না; লিঙ্ক খুলে আলাদা করে যাচাই করুন।")
+
+
 def explore_historical_text(word: str, language: str = "Bengali"):
     """Search digitised historical texts; this is not an exhaustive corpus search."""
     try:
@@ -263,7 +284,7 @@ def explore_historical_text(word: str, language: str = "Bengali"):
     if language == "English":
         prompt = (
             f'Search for the exact English word "{word}" in digitised historical texts and historical corpora. '
-            "Run a broad multi-angle search across Old English, Middle English, Early Modern English and Modern English where relevant. Prioritise historical dictionaries and text collections such as the Oxford English Dictionary (consult only accessible entries; do not imply subscription access), Middle English Dictionary, Dictionary of Old English resources, Early English Books Online, Corpus of Middle English Prose and Verse, Google Books, Internet Archive, HathiTrust catalogue, historical newspapers and academic corpora. "
+            "Run a broad multi-angle search across Old English, Middle English, Early Modern English and Modern English where relevant. Prioritise historical dictionaries and text collections such as the Oxford English Dictionary (consult only accessible entries; do not imply subscription access), Middle English Dictionary, Dictionary of Old English resources, the Helsinki Corpus (730–1710), EEBO-TCP, Penn Parsed Corpora of Historical English, Corpus of Middle English Prose and Verse, Google Books, Internet Archive, HathiTrust catalogue, historical newspapers and academic corpora. Bichitra may be used only for relevant English translations or writings by Tagore, not as a general English corpus. Respect access and licence conditions. "
             "Search the headword, historically attested spelling variants, inflected forms and relevant compounds. Explain the basis for variants; do not invent them. Search for actual contextual quotations and concordance evidence, not just dictionary definitions. "
             "Aim for 8-15 distinct, independently traceable occurrences across periods and genres when evidence supports that many. If fewer than 8 can be verified, return all verified examples and explain the limitation; never pad with guesses or duplicate passages. "
             "For each occurrence provide exact spelling as printed, short quotation only when visible in a reliable source, author/work, date or date range and dating basis, period/genre, edition/editor/publisher, page/line/entry if visible, direct source URL, contextual sense and evidence class (primary text, scholarly edition, historical dictionary quotation, catalogue, secondary discussion or unverified lead). Group chronologically and do not count the same passage in multiple editions as separate occurrences. "
@@ -273,7 +294,7 @@ def explore_historical_text(word: str, language: str = "Bengali"):
     else:
         prompt = (
             f'Search for exact {language} word "{word}" in digitised historical texts. '
-            "Run a broad, multi-angle search rather than stopping after the first two examples. Search separately across: Charyapada; early and medieval Bengali poetry; Mangal-kavya; Vaishnava and Shakta literature; narrative and folk literature; prose and letters; early printed Bengali books and newspapers; historical dictionaries; scholarly editions; academic articles and digitised text repositories. "
+            "Run a broad, multi-angle search rather than stopping after the first two examples. Search separately across: Charyapada; early and medieval Bengali poetry; Mangal-kavya; Vaishnava and Shakta literature; narrative and folk literature; prose and letters; early printed Bengali books and newspapers; historical dictionaries; scholarly editions; academic articles and digitised text repositories. For Tagore-era Bengali usage, include Bichitra (Jadavpur University) as a specialised Tagore-text collection only; never imply it covers all Bengali literature. "
             "Search the exact modern spelling and plausible historically attested spelling variants, inflected forms and orthographic variants. Do not invent variants: explain the basis for each searched variant. Search for quotations and concordance/context passages, not only dictionary entries or general pages. "
             "Aim to return 8-15 distinct, independently traceable occurrences when the available evidence genuinely supports that many. Cover different periods and genres. If fewer than 8 can be verified, return all that can be verified and explicitly state that the evidence found is limited; never pad the list with guesses or duplicate passages. "
             "For every occurrence, list: exact original form; short quotation only when visible in the source; author/work; date or date range and the basis for dating; genre/period; edition/editor/publisher; page/verse/line/folio if visible; direct source URL; contextual meaning; and evidence class (primary text, scholarly edition, catalogue, secondary discussion, or unverified lead). Group findings chronologically and avoid counting the same passage in multiple editions as independent occurrences. "
@@ -427,6 +448,7 @@ render_analysis("word_analysis", "বাংলা শব্দ বিশ্ল�
 
 with st.expander("📜 Historical Text Explorer — ঐতিহাসিক পাঠ্য অনুসন্ধান", expanded=False):
     st.write("বিভিন্ন যুগ, সাহিত্যধারা, বানানরূপ ও ডিজিটাইজড ঐতিহাসিক সংগ্রহে বিস্তৃত অনুসন্ধান করুন। পর্যাপ্ত প্রমাণ থাকলে ৮–১৫টি পৃথক ব্যবহার দেখাবে; কম পাওয়া গেলে জোর করে সংখ্যা পূরণ করবে না। এটি ওয়েব-ভিত্তিক অনুসন্ধান, সম্পূর্ণ corpus search নয়।")
+    render_corpus_sources("Bengali")
     with st.form("historical-text-explorer-form", clear_on_submit=False):
         historical_word = st.text_input("যে বাংলা শব্দের প্রাচীন ব্যবহার খুঁজবেন", placeholder="যেমন: আলো", max_chars=80)
         historical_submit = st.form_submit_button("ঐতিহাসিক পাঠ্য খুঁজুন", type="primary", use_container_width=True)
@@ -482,6 +504,7 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
     render_analysis("english_word_analysis", "English Word Analysis", "English")
     with st.expander("📜 English Historical Text Explorer", expanded=False):
         st.write("Search Old, Middle, Early Modern and Modern English texts, historical dictionary quotations, digitised books and academic corpora. It aims for 8–15 distinct occurrences when evidence permits; it will not invent examples to fill the target. Web search is not an exhaustive corpus search.")
+        render_corpus_sources("English")
         with st.form("english-historical-text-explorer-form", clear_on_submit=False):
             english_historical_word = st.text_input("English word to trace historically", placeholder="e.g. light, nice, awful", max_chars=80)
             english_historical_submit = st.form_submit_button("Search historical English texts", type="primary", use_container_width=True)
