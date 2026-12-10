@@ -156,6 +156,112 @@ def build_research_pdf(title: str, word: str, language: str, mode: str, sections
     return buffer.getvalue()
 
 
+def add_to_research_library(item: dict):
+    library = st.session_state.setdefault("research_library", [])
+    item = dict(item)
+    item.setdefault("saved_at", datetime.now(timezone.utc).isoformat(timespec="minutes"))
+    item.setdefault("id", f"{item.get('language','')}-{item.get('kind','')}-{item.get('word','')}-{item['saved_at']}")
+    if not any(existing.get("id") == item["id"] for existing in library):
+        library.append(item)
+
+
+def render_research_library():
+    library = st.session_state.setdefault("research_library", [])
+    with st.expander(f"📚 Research Library — সংরক্ষিত গবেষণা ({len(library)})", expanded=False):
+        st.write("এই browser session-এ সংরক্ষিত গবেষণা এখানে থাকবে। স্থায়ীভাবে রাখতে JSON backup ডাউনলোড করুন; পরে সেটি upload করে ফিরিয়ে আনতে পারবেন। কোনো database বা paid storage ব্যবহার করা হয় না।")
+        if library:
+            backup = json.dumps({"format": "bangla-word-analysis-library-v1", "items": library}, ensure_ascii=False, indent=2).encode("utf-8")
+            st.download_button(
+                "Library backup ডাউনলোড করুন (JSON)", data=backup,
+                file_name="bangla-word-analysis-library-backup.json",
+                mime="application/json", key="research_library_backup",
+            )
+            labels = [
+                f"{item.get('word','Word')} · {item.get('language','')} · {item.get('kind','Research')} · {item.get('saved_at','')[:16]}"
+                for item in library
+            ]
+            selected_label = st.selectbox("সংরক্ষিত প্রতিবেদন বেছে নিন", labels, key="research_library_select")
+            selected_index = labels.index(selected_label)
+            selected = library[selected_index]
+            st.markdown(f"**{selected.get('title') or selected.get('word','Research')}**")
+            st.caption(f"{selected.get('language','')} · {selected.get('mode','')} · সংরক্ষিত: {selected.get('saved_at','')}")
+            for heading, content in selected.get("sections", []):
+                if content:
+                    with st.expander(heading):
+                        st.markdown(content)
+            if selected.get("sources"):
+                with st.expander("তথ্যসূত্র / Sources"):
+                    for source in selected["sources"]:
+                        url = source.get("url", "")
+                        if urlparse(url).scheme in ("http", "https"):
+                            st.markdown(f"- [{source.get('title') or url}]({url})")
+            pdf_key = "research_library_selected_pdf"
+            if st.button("এই প্রতিবেদন থেকে PDF তৈরি করুন", key="research_library_make_pdf"):
+                with st.spinner("সংরক্ষিত প্রতিবেদন থেকে PDF তৈরি হচ্ছে…"):
+                    try:
+                        st.session_state[pdf_key] = build_research_pdf(
+                            selected.get("title", "Research Report"), selected.get("word", "Word"),
+                            selected.get("language", "Bengali"), selected.get("mode", "Deep Research"),
+                            selected.get("sections", []), selected.get("sources", []),
+                        )
+                        st.session_state["research_library_pdf_name"] = selected.get("filename", "research-report.pdf")
+                        st.session_state.pop("research_library_pdf_error", None)
+                    except Exception as exc:
+                        st.session_state.pop(pdf_key, None)
+                        st.session_state["research_library_pdf_error"] = str(exc)
+            if st.session_state.get("research_library_pdf_error"):
+                st.error(st.session_state["research_library_pdf_error"])
+            if st.session_state.get(pdf_key):
+                st.download_button(
+                    "সংরক্ষিত PDF ডাউনলোড করুন", data=st.session_state[pdf_key],
+                    file_name=st.session_state.get("research_library_pdf_name", "research-report.pdf"),
+                    mime="application/pdf", key="research_library_download_pdf",
+                )
+            if st.button("এই প্রতিবেদন Library থেকে মুছুন", key="research_library_delete"):
+                library.pop(selected_index)
+                st.session_state.pop(pdf_key, None)
+                st.session_state.pop("research_library_pdf_error", None)
+                st.rerun()
+        else:
+            st.info("এখনও কোনো গবেষণা সংরক্ষণ করা হয়নি। বিশ্লেষণের পাশে 'Library-তে সংরক্ষণ করুন' চাপুন।")
+        uploaded = st.file_uploader("আগের JSON backup ফিরিয়ে আনুন", type=["json"], key="research_library_upload")
+        if uploaded is not None:
+            if st.button("Backup থেকে গবেষণা ফিরিয়ে আনুন", key="research_library_restore"):
+                try:
+                    payload = json.loads(uploaded.getvalue().decode("utf-8"))
+                    if payload.get("format") != "bangla-word-analysis-library-v1" or not isinstance(payload.get("items"), list):
+                        raise ValueError("এটি বাংলা শব্দ বিশ্লেষণের পরিচিত Library backup নয়।")
+                    restored = 0
+                    for item in payload["items"]:
+                        if not isinstance(item, dict) or not isinstance(item.get("sections"), list) or not isinstance(item.get("sources", []), list):
+                            continue
+                        if not all(isinstance(part, list) and len(part) == 2 and all(isinstance(v, str) for v in part) for part in item["sections"]):
+                            continue
+                        safe_item = {
+                            "id": str(item.get("id") or f"restored-{restored}-{item.get('word','')}"),
+                            "kind": str(item.get("kind", "Research")),
+                            "word": str(item.get("word", "Word")),
+                            "title": str(item.get("title", "Research Report")),
+                            "language": str(item.get("language", "Bengali")),
+                            "mode": str(item.get("mode", "Deep Research")),
+                            "saved_at": str(item.get("saved_at", "")),
+                            "filename": str(item.get("filename", "research-report.pdf")),
+                            "sections": item["sections"],
+                            "sources": [
+                                {"title": str(source.get("title", "")), "url": str(source.get("url", ""))}
+                                for source in item.get("sources", []) if isinstance(source, dict)
+                                and urlparse(str(source.get("url", ""))).scheme in ("http", "https")
+                            ],
+                        }
+                        if not any(existing.get("id") == safe_item["id"] for existing in library):
+                            library.append(safe_item)
+                            restored += 1
+                    st.success(f"{restored}টি গবেষণা Library-তে ফিরিয়ে আনা হয়েছে।")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Backup পড়া যায়নি: {exc}")
+
+
 def render_pdf_export(button_label: str, pdf_key: str, filename: str, title: str, word: str, language: str, mode: str, sections: list, sources: list):
     if st.button(button_label, key=f"{pdf_key}_make", type="secondary"):
         with st.spinner("PDF report তৈরি হচ্ছে…"):
@@ -305,6 +411,9 @@ with st.sidebar:
     )
     if st.button("অনুদান করুন", key="donate", use_container_width=True):
         donation_dialog()
+
+
+render_research_library()
 
 
 def build_prompt(word: str, language: str = "Bengali", mode: str = "Standard") -> str:
@@ -679,6 +788,16 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
         "শব্দ গবেষণা প্রতিবেদন" if language == "Bengali" else "Word Research Report",
         data.get("word") or "Word", language, result_mode, pdf_sections, sources,
     )
+    if st.button("📚 Library-তে সংরক্ষণ করুন", key=f"{result_key}_save_library"):
+        add_to_research_library({
+            "kind": "Word Analysis", "word": str(data.get("word") or "Word"),
+            "title": "শব্দ গবেষণা প্রতিবেদন" if language == "Bengali" else "Word Research Report",
+            "language": language, "mode": result_mode,
+            "filename": f"{safe_word}-word-analysis.pdf",
+            "sections": [[str(heading), str(content)] for heading, content in pdf_sections if content],
+            "sources": [{"title": str(item.get("title", "")), "url": str(item.get("url", ""))} for item in sources],
+        })
+        st.success("গবেষণাটি Research Library-তে সংরক্ষিত হয়েছে।")
     selected_fields = [(key, label) for key, label in FIELDS if key in MODE_FIELDS[result_mode] and key not in ("evidence_panel", "reliability_note")]
     st.caption({"Quick": "Quick analysis", "Standard": "Standard research", "Deep Research": "Deep historical research"}[result_mode])
     for start in range(0, len(selected_fields), 2):
@@ -772,6 +891,15 @@ with st.expander("📜 Historical Text Explorer — ঐতিহাসিক প
             "ঐতিহাসিক শব্দ গবেষণা প্রতিবেদন", historical_word.strip(), "Bengali", "Deep Research",
             historical_sections, historical_sources,
         )
+        if st.button("📚 Library-তে সংরক্ষণ করুন", key="historical_text_save_library"):
+            add_to_research_library({
+                "kind": "Historical Text Research", "word": historical_word.strip(),
+                "title": "ঐতিহাসিক শব্দ গবেষণা প্রতিবেদন", "language": "Bengali", "mode": "Deep Research",
+                "filename": f"{historical_filename_word}-historical-research.pdf",
+                "sections": [[str(heading), str(content)] for heading, content in historical_sections if content],
+                "sources": [{"title": str(item.get("title", "")), "url": str(item.get("url", ""))} for item in historical_sources],
+            })
+            st.success("ঐতিহাসিক গবেষণাটি Research Library-তে সংরক্ষিত হয়েছে।")
 
 with st.expander("Optional: English Word Etymology — ইংরেজি শব্দের বিশ্লেষণ"):
     st.write("ইংরেজি শব্দের অর্থ, গঠন, উৎপত্তি, PIE root এবং প্রাচীন ভাষার তুলনা জানতে চাইলে এখানে লিখুন।")
@@ -852,4 +980,13 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
                 "Historical Word Research Report", english_historical_word.strip(), "English", "Deep Research",
                 english_historical_sections, english_historical_sources,
             )
+            if st.button("📚 Save to Research Library", key="english_historical_text_save_library"):
+                add_to_research_library({
+                    "kind": "Historical Text Research", "word": english_historical_word.strip(),
+                    "title": "Historical Word Research Report", "language": "English", "mode": "Deep Research",
+                    "filename": f"{english_historical_filename_word}-historical-research.pdf",
+                    "sections": [[str(heading), str(content)] for heading, content in english_historical_sections if content],
+                    "sources": [{"title": str(item.get("title", "")), "url": str(item.get("url", ""))} for item in english_historical_sources],
+                })
+                st.success("Historical research saved to your Research Library.")
 
