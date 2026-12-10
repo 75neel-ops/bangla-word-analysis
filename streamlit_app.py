@@ -17,6 +17,7 @@ FIELDS = [
     ("formation_analysis", "শব্দগঠন বিশ্লেষণ"),
     ("origin_analysis", "উৎপত্তিগত বিশ্লেষণ"),
     ("comparative_etymology", "বিশ্ব ভাষাপরিবারে শব্দের তুলনামূলক ইতিহাস"),
+    ("ancient_language_comparison", "প্রাচীন ভাষা ও লিপিতে শব্দটির তুলনা: PIE, Egyptian ও Sumerian"),
     ("semantic_analysis", "অর্থগত বিশ্লেষণ"),
     ("synonyms", "সমার্থক শব্দ"),
     ("antonyms", "বিপরীতার্থক শব্দ"),
@@ -89,8 +90,10 @@ with st.sidebar:
         donation_dialog()
 
 
-def build_prompt(word: str) -> str:
-    return f"""বাংলা শব্দ “{word}”-এর একটি স্বতন্ত্র, সূত্র-সমর্থিত ভাষাতাত্ত্বিক বিশ্লেষণ তৈরি করুন। Google Search ব্যবহার করে একাধিক নির্ভরযোগ্য বাংলা অভিধান, বাংলা একাডেমি/বিশ্ববিদ্যালয়/ভাষাবিজ্ঞান সূত্র যেখানে পাওয়া যায় যাচাই করুন। সব ব্যাখ্যা সহজ বাংলায় লিখুন এবং JSON schema-র প্রতিটি ঘর পূরণ করুন।
+def build_prompt(word: str, language: str = "Bengali") -> str:
+    language_name = "বাংলা" if language == "Bengali" else "ইংরেজি"
+    source_guidance = "বাংলা অভিধান ও দক্ষিণ এশীয় ভাষাতাত্ত্বিক সূত্র" if language == "Bengali" else "বিশ্বস্ত ইংরেজি etymological dictionaries, historical corpora, specialist dictionaries এবং peer-reviewed linguistic sources"
+    return f"""“{word}” {language_name} শব্দটির একটি স্বতন্ত্র, সূত্র-সমর্থিত ভাষাতাত্ত্বিক বিশ্লেষণ তৈরি করুন। Google Search ব্যবহার করে একাধিক নির্ভরযোগ্য {source_guidance} যাচাই করুন। সব ব্যাখ্যা সহজ বাংলায় লিখুন এবং JSON schema-র প্রতিটি ঘর পূরণ করুন।
 বিশ্লেষণের নিয়ম:
 - বর্ণ বিশ্লেষণে বানানের অক্ষর, কারচিহ্ন ও যুক্তবর্ণ আলাদা করে দেখান; বানানভুল ধরে নিলে জানান।
 - প্রকৃতি/মূল শব্দ, উপসর্গ, প্রত্যয়, অনুসর্গ, শব্দগঠন এবং সন্ধি—প্রতিটি আলাদা করে বিচার করুন। কোনোটি প্রযোজ্য না হলে “প্রযোজ্য নয়” বলুন; কল্পিত উপাদান বানাবেন না।
@@ -101,6 +104,8 @@ def build_prompt(word: str) -> str:
 - Proto-Austric বা অন্যান্য দূরবর্তী/বিতর্কিত macro-family প্রস্তাব থাকলে কেবল hypothesis হিসেবে উপস্থাপন করুন; প্রতিষ্ঠিত family বলে লিখবেন না। “Austric” কোনো প্রতিষ্ঠিত একক পরিবার নয়।
 - যেখানে সমর্থিত, প্রত্যেক root-এর proto-stage, reconstructed form (asterisk-সহ), মূল অর্থ, ধ্বনি-বিবর্তন, সংশ্লিষ্ট ভাষার attested word, transliteration/IPA, semantic change ও সূত্র দিন। আলাদা করুন immediate donor বনাম ultimate ancestry।
 - confidence label ব্যবহার করুন: established, probable, disputed, speculative, no evidence found। বিরোধী scholarly analysis থাকলে তা সংক্ষেপে দেখান।
+- ancient_language_comparison অংশে এই নির্দিষ্ট শব্দটির PIE, Ancient Egyptian এবং Sumerian-এ কোনো attested বা reconstructed সমতুল্য আছে কি না যাচাই করুন। PIE-র ক্ষেত্রে reconstructed root ও প্রকৃত gloss দিন। Ancient Egyptian-এর ক্ষেত্রে hieroglyphic/হায়ারাটিক/ডেমোটিক বানান ও scholarly transliteration কেবল বিশেষজ্ঞ সূত্রে সমর্থিত হলে দিন। Sumerian-এর ক্ষেত্রে cuneiform sign sequence, scholarly transliteration ও শব্দের অর্থ আলাদা করে দিন। সমতুল্য না থাকলে স্পষ্টভাবে “প্রমাণিত সমতুল্য পাওয়া যায়নি” বলুন।
+- PIE, Ancient Egyptian এবং Sumerian আলাদা ভাষা-ঐতিহ্য। Sumerian একটি language isolate; Egyptian Afro-Asiatic-এর শাখা; PIE একটি reconstructed ancestor। এদের লিপির চিহ্নকে “একই alphabet-এর অর্থ” বা শব্দের গোপন অর্থ হিসেবে দেখাবেন না। Hieroglyphs ও cuneiform-এ logographic/phonetic চিহ্ন থাকতে পারে; চিহ্নের ধ্বনি/শব্দমূল্য এবং সম্পূর্ণ শব্দের অর্থ গুলিয়ে ফেলবেন না। কেবল exact lexical comparison এবং প্রমাণিত ইতিহাস দিন।
 
 - অর্থগত বিশ্লেষণে প্রচলিত অর্থ, প্রসঙ্গভেদ, রূপক অর্থ আলাদা করুন।
 - সমার্থক শব্দে শব্দটির প্রসঙ্গ-উপযোগী কাছাকাছি অর্থের বাংলা শব্দ দিন; প্রতিটির সূক্ষ্ম অর্থপার্থক্য বা ব্যবহার-প্রসঙ্গ সংক্ষেপে উল্লেখ করুন। এগুলোকে সব ক্ষেত্রে বিনিময়যোগ্য বলবেন না।
@@ -110,7 +115,7 @@ def build_prompt(word: str) -> str:
 - কোনো নির্দিষ্ট লেখক, অভিধান বা ব্যক্তির নাম/পদ্ধতির নামে উত্তর দেবেন না; ব্যাখ্যাটি নিজস্ব ও সূত্রনির্ভর রাখুন।
 - শুধু JSON ফেরত দিন। প্রতিটি ঘরে তথ্য না থাকলে সংক্ষেপে কী জানা যায়নি বলুন।"""
 
-def analyze(word: str):
+def analyze(word: str, language: str = "Bengali"):
     try:
         api_key = st.secrets["GEMINI_API_KEY"]
     except Exception as exc:
@@ -120,7 +125,7 @@ def analyze(word: str):
 
     payload = {
         "model": MODEL,
-        "input": build_prompt(word),
+        "input": build_prompt(word, language),
         "tools": [{"type": "google_search"}],
         "generation_config": {"thinking_level": "low"},
         "response_format": {"type": "text", "mime_type": "application/json", "schema": SCHEMA},
@@ -180,7 +185,7 @@ def analyze(word: str):
 
 with st.form("word-search", clear_on_submit=False):
     word = st.text_input("বাংলা শব্দ", placeholder="একটি বাংলা শব্দ লিখুন…", max_chars=80)
-    submitted = st.form_submit_button("বিশ্লেষণ  →", type="primary", use_container_width=True)
+    submitted = st.form_submit_button("বাংলা শব্দ বিশ্লেষণ  →", type="primary", use_container_width=True)
 
 if submitted:
     if not word.strip():
@@ -188,7 +193,7 @@ if submitted:
     else:
         with st.spinner("ওয়েব সূত্র খোঁজা ও বিশ্লেষণ চলছে…"):
             try:
-                st.session_state["word_analysis"] = analyze(word.strip())
+                st.session_state["word_analysis"] = analyze(word.strip(), "Bengali")
                 st.session_state.pop("analysis_error", None)
             except RuntimeError as exc:
                 st.session_state.pop("word_analysis", None)
@@ -197,12 +202,14 @@ if submitted:
 if st.session_state.get("analysis_error"):
     st.error(st.session_state["analysis_error"])
 
-if st.session_state.get("word_analysis"):
-    data, sources = st.session_state["word_analysis"]
+def render_analysis(result_key: str, section_title: str):
+    if not st.session_state.get(result_key):
+        return
+    data, sources = st.session_state[result_key]
     st.divider()
-    st.title(data.get("word") or word)
+    st.subheader(section_title)
+    st.title(data.get("word") or "শব্দ")
     st.caption("ওয়েব-সূত্রভিত্তিক বিশ্লেষণ  ·  " + (data.get("pronunciation") or "উচ্চারণ অনির্দিষ্ট"))
-
     for start in range(0, len(FIELDS), 2):
         columns = st.columns(2)
         for column, (key, label) in zip(columns, FIELDS[start:start + 2]):
@@ -210,7 +217,6 @@ if st.session_state.get("word_analysis"):
                 with st.container(border=True):
                     st.markdown(f"**{label}**")
                     st.write(data.get(key) or "প্রযোজ্য নয় / নির্ভরযোগ্য তথ্য পাওয়া যায়নি।")
-
     st.subheader("ওয়েবে ব্যবহৃত সূত্র")
     if sources:
         for source in sources:
@@ -218,6 +224,28 @@ if st.session_state.get("word_analysis"):
             if urlparse(url).scheme in ("https", "http"):
                 st.caption(source["title"])
                 st.link_button("সূত্র খুলুন", url)
-        st.caption("সূত্রগুলো অনুসন্ধান-উত্তরের ভিত্তি। ব্যুৎপত্তি ও ব্যাকরণগত বিশ্লেষণ প্রয়োজনে মূল সূত্রে মিলিয়ে নিন।")
+        st.caption("সূত্রগুলো অনুসন্ধান-উত্তরের ভিত্তি। ব্যুৎপত্তি ও ভাষাতাত্ত্বিক দাবি মূল সূত্রে মিলিয়ে নিন।")
     else:
         st.caption("এই অনুরোধে Google Search citation দেয়নি। ব্যুৎপত্তি-সংক্রান্ত দাবিগুলো যাচাই করে নিন।")
+
+render_analysis("word_analysis", "বাংলা শব্দ বিশ্লেষণ")
+
+with st.expander("Optional: English Word Etymology — ইংরেজি শব্দের বিশ্লেষণ"):
+    st.write("ইংরেজি শব্দের অর্থ, গঠন, উৎপত্তি, PIE root এবং প্রাচীন ভাষার তুলনা জানতে চাইলে এখানে লিখুন।")
+    with st.form("english-word-search", clear_on_submit=False):
+        english_word = st.text_input("English word", placeholder="Enter an English word…", max_chars=80)
+        english_submitted = st.form_submit_button("Analyse English word  →", type="primary", use_container_width=True)
+    if english_submitted:
+        if not english_word.strip():
+            st.warning("Please enter an English word.")
+        else:
+            with st.spinner("Researching English etymology and historical sources…"):
+                try:
+                    st.session_state["english_word_analysis"] = analyze(english_word.strip(), "English")
+                    st.session_state.pop("english_analysis_error", None)
+                except RuntimeError as exc:
+                    st.session_state.pop("english_word_analysis", None)
+                    st.session_state["english_analysis_error"] = str(exc)
+    if st.session_state.get("english_analysis_error"):
+        st.error(st.session_state["english_analysis_error"])
+    render_analysis("english_word_analysis", "English Word Analysis")
