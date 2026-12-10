@@ -44,7 +44,7 @@ MODE_FIELDS = {
     ],
     "Standard": [
         "letter_analysis", "prakriti", "prefix", "suffix", "anusarga",
-        "formation_analysis", "origin_analysis", "comparative_etymology",
+        "formation_analysis", "origin_analysis",
         "semantic_analysis", "synonyms", "antonyms", "part_of_speech",
         "syntax_analysis", "historical_semantics", "phonology_orthography",
         "grammar_morphology", "collocations_idioms", "reliability_note",
@@ -262,7 +262,7 @@ if submitted:
     if not word.strip():
         st.warning("একটি বাংলা শব্দ লিখুন।")
     else:
-        with st.spinner("ওয়েব সূত্র খোঁজা ও বিশ্লেষণ চলছে…"):
+        with st.spinner("দ্রুত অভিধান বিশ্লেষণ চলছে…" if research_mode == "Quick" else "ওয়েব সূত্র যাচাই ও বিশ্লেষণ চলছে…"):
             try:
                 st.session_state["word_analysis"] = analyze(word.strip(), "Bengali", research_mode)
                 st.session_state.pop("analysis_error", None)
@@ -301,16 +301,19 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
                     display_label = english_labels.get(key, label) if language == "English" else label
                     st.markdown(f"**{display_label}**")
                     st.write(data.get(key) or "প্রযোজ্য নয় / নির্ভরযোগ্য তথ্য পাওয়া যায়নি।")
-    st.subheader("ওয়েবে ব্যবহৃত সূত্র")
-    if sources:
-        for source in sources:
-            url = source["url"]
-            if urlparse(url).scheme in ("https", "http"):
-                st.caption(source["title"])
-                st.link_button("সূত্র খুলুন", url)
-        st.caption("সূত্রগুলো অনুসন্ধান-উত্তরের ভিত্তি। ব্যুৎপত্তি ও ভাষাতাত্ত্বিক দাবি মূল সূত্রে মিলিয়ে নিন।")
+    if result_mode == "Quick":
+        st.caption("Quick mode-এ বাহ্যিক ওয়েব অনুসন্ধান করা হয়নি; এটি দ্রুত প্রাথমিক অভিধান-উত্তর।")
     else:
-        st.caption("এই অনুরোধে Google Search citation দেয়নি। ব্যুৎপত্তি-সংক্রান্ত দাবিগুলো যাচাই করে নিন।")
+        st.subheader("ওয়েবে ব্যবহৃত সূত্র")
+        if sources:
+            for source in sources:
+                url = source["url"]
+                if urlparse(url).scheme in ("https", "http"):
+                    st.caption(source["title"])
+                    st.link_button("সূত্র খুলুন", url)
+            st.caption("সূত্রগুলো অনুসন্ধান-উত্তরের ভিত্তি। ব্যুৎপত্তি ও ভাষাতাত্ত্বিক দাবি মূল সূত্রে মিলিয়ে নিন।")
+        else:
+            st.caption("এই অনুরোধে Google Search citation দেয়নি। ব্যুৎপত্তি-সংক্রান্ত দাবিগুলো যাচাই করে নিন।")
 
 render_analysis("word_analysis", "বাংলা শব্দ বিশ্লেষণ")
 
@@ -323,7 +326,7 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
         if not english_word.strip():
             st.warning("Please enter an English word.")
         else:
-            with st.spinner("Researching English etymology and historical sources…"):
+            with st.spinner("Quick dictionary analysis…" if research_mode == "Quick" else "Researching English etymology and historical sources…"):
                 try:
                     st.session_state["english_word_analysis"] = analyze(english_word.strip(), "English", research_mode)
                     st.session_state.pop("english_analysis_error", None)
