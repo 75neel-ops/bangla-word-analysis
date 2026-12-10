@@ -320,7 +320,7 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
                 with st.expander("অন্যান্য অনুসন্ধান-সূত্র (নির্দিষ্ট দাবির সঙ্গে মেলানো হয়নি)"):
                     for item in unassigned:
                         st.markdown(f"- [{item['title']}]({item['url']})")
-    selected_fields = [(key, label) for key, label in FIELDS if key in MODE_FIELDS[result_mode]]
+    selected_fields = [(key, label) for key, label in FIELDS if key in MODE_FIELDS[result_mode] and key not in ("evidence_panel", "reliability_note")]
     st.caption({"Quick": "Quick analysis", "Standard": "Standard research", "Deep Research": "Deep historical research"}[result_mode])
     for start in range(0, len(selected_fields), 2):
         columns = st.columns(2)
