@@ -45,7 +45,15 @@ st.markdown(
     """
     <style>
       @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;500;600;700&display=swap');
-      html, body, [class*="st-"] { font-family: 'Hind Siliguri', sans-serif; }
+      html, body { font-family: 'Hind Siliguri', sans-serif; }
+      .stApp, .stApp p, .stApp label, .stApp input, .stApp textarea,
+      .stApp button, .stApp [data-testid="stMarkdownContainer"] {
+        font-family: 'Hind Siliguri', sans-serif;
+      }
+      /* Keep Streamlit's icon font intact; otherwise expander icons render as text. */
+      .material-symbols-rounded, .material-icons, [data-testid="stIconMaterial"] {
+        font-family: 'Material Symbols Rounded' !important;
+      }
       .stApp { background: #f7f4ee; color: #1d2e42; }
       h1, h2, h3 { color: #182c44; }
       .hero { text-align:center; padding: 1.2rem 0 .5rem; }
@@ -108,8 +116,8 @@ def build_prompt(word: str, language: str = "Bengali") -> str:
 - PIE, Ancient Egyptian এবং Sumerian আলাদা ভাষা-ঐতিহ্য। Sumerian একটি language isolate; Egyptian Afro-Asiatic-এর শাখা; PIE একটি reconstructed ancestor। এদের লিপির চিহ্নকে “একই alphabet-এর অর্থ” বা শব্দের গোপন অর্থ হিসেবে দেখাবেন না। Hieroglyphs ও cuneiform-এ logographic/phonetic চিহ্ন থাকতে পারে; চিহ্নের ধ্বনি/শব্দমূল্য এবং সম্পূর্ণ শব্দের অর্থ গুলিয়ে ফেলবেন না। কেবল exact lexical comparison এবং প্রমাণিত ইতিহাস দিন।
 
 - অর্থগত বিশ্লেষণে প্রচলিত অর্থ, প্রসঙ্গভেদ, রূপক অর্থ আলাদা করুন।
-- সমার্থক শব্দে শব্দটির প্রসঙ্গ-উপযোগী কাছাকাছি অর্থের বাংলা শব্দ দিন; প্রতিটির সূক্ষ্ম অর্থপার্থক্য বা ব্যবহার-প্রসঙ্গ সংক্ষেপে উল্লেখ করুন। এগুলোকে সব ক্ষেত্রে বিনিময়যোগ্য বলবেন না।
-- বিপরীতার্থক শব্দে কেবল প্রকৃত অর্থবৈপরীত্য থাকলে প্রচলিত বাংলা বিপরীত শব্দ দিন এবং কোন অর্থের বিপরীত তা জানান। নির্ভরযোগ্য বিপরীত না থাকলে “প্রচলিত বিপরীতার্থক শব্দ নেই” বলুন; জোর করে জোড়া বানাবেন না।
+- সমার্থক শব্দ (synonyms) ও বিপরীতার্থক শব্দ (antonyms): Bengali mode-এ প্রাসঙ্গিক বাংলা শব্দ দিন। English mode-এ এই দুই ঘরে কেবল ইংরেজি শব্দ/phrase লিখুন—বাংলা অনুবাদ বা বাংলা ব্যাখ্যা নয়। English synonyms/antonyms-এর সূক্ষ্ম পার্থক্য বোঝাতে হলে সংক্ষিপ্ত English gloss ব্যবহার করুন। সব শব্দকে সব প্রসঙ্গে interchangeable বলবেন না।
+- বিপরীতার্থক শব্দে কেবল প্রকৃত অর্থবৈপরীত্য থাকলে প্রচলিত antonym দিন। নির্ভরযোগ্য antonym না থাকলে Bengali mode-এ “প্রচলিত বিপরীতার্থক শব্দ নেই” এবং English mode-এ “No established antonym” লিখুন; জোর করে জোড়া বানাবেন না।
 - পদ প্রকরণে পদ/শব্দশ্রেণি ও বাক্যে ভূমিকা লিখুন।
 - শেষে ক্রিয়া-ভিত্তিক ও বর্ণ-ভিত্তিক ব্যাখ্যা দিন, তবে এগুলিকে প্রতিষ্ঠিত ব্যুৎপত্তির বিকল্প বলে দাবি করবেন না। সূত্রে সমর্থন না থাকলে তা ব্যাখ্যামূলক অনুমান হিসেবে চিহ্নিত করুন।
 - কোনো নির্দিষ্ট লেখক, অভিধান বা ব্যক্তির নাম/পদ্ধতির নামে উত্তর দেবেন না; ব্যাখ্যাটি নিজস্ব ও সূত্রনির্ভর রাখুন।
@@ -202,7 +210,7 @@ if submitted:
 if st.session_state.get("analysis_error"):
     st.error(st.session_state["analysis_error"])
 
-def render_analysis(result_key: str, section_title: str):
+def render_analysis(result_key: str, section_title: str, language: str = "Bengali"):
     if not st.session_state.get(result_key):
         return
     data, sources = st.session_state[result_key]
@@ -215,7 +223,8 @@ def render_analysis(result_key: str, section_title: str):
         for column, (key, label) in zip(columns, FIELDS[start:start + 2]):
             with column:
                 with st.container(border=True):
-                    st.markdown(f"**{label}**")
+                    display_label = ({"synonyms": "Synonyms", "antonyms": "Antonyms"}.get(key, label) if language == "English" else label)
+                    st.markdown(f"**{display_label}**")
                     st.write(data.get(key) or "প্রযোজ্য নয় / নির্ভরযোগ্য তথ্য পাওয়া যায়নি।")
     st.subheader("ওয়েবে ব্যবহৃত সূত্র")
     if sources:
@@ -248,4 +257,4 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
                     st.session_state["english_analysis_error"] = str(exc)
     if st.session_state.get("english_analysis_error"):
         st.error(st.session_state["english_analysis_error"])
-    render_analysis("english_word_analysis", "English Word Analysis")
+    render_analysis("english_word_analysis", "English Word Analysis", "English")
