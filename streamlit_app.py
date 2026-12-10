@@ -613,6 +613,9 @@ if submitted:
     if not word.strip():
         st.warning("একটি বাংলা শব্দ লিখুন।")
     else:
+        st.session_state.pop("word_analysis_pdf", None)
+        st.session_state.pop("word_analysis_pdf_filename", None)
+        st.session_state.pop("word_analysis_pdf_error", None)
         with st.spinner("দ্রুত অভিধান বিশ্লেষণ চলছে…" if research_mode == "Quick" else "ওয়েব সূত্র যাচাই ও বিশ্লেষণ চলছে…"):
             try:
                 st.session_state["word_analysis"] = analyze(word.strip(), "Bengali", research_mode)
@@ -722,6 +725,9 @@ with st.expander("📜 Historical Text Explorer — ঐতিহাসিক প
         if not historical_word.strip():
             st.warning("একটি বাংলা শব্দ লিখুন।")
         else:
+            st.session_state.pop("historical_text_pdf", None)
+            st.session_state.pop("historical_text_pdf_filename", None)
+            st.session_state.pop("historical_text_pdf_error", None)
             with st.spinner("ডিজিটাইজড ঐতিহাসিক পাঠ্য ও গবেষণা-সূত্র খোঁজা হচ্ছে…"):
                 try:
                     st.session_state["historical_text_result"] = explore_historical_text(historical_word.strip(), "Bengali")
@@ -776,6 +782,9 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
         if not english_word.strip():
             st.warning("Please enter an English word.")
         else:
+            st.session_state.pop("english_word_analysis_pdf", None)
+            st.session_state.pop("english_word_analysis_pdf_filename", None)
+            st.session_state.pop("english_word_analysis_pdf_error", None)
             with st.spinner("Quick dictionary analysis…" if research_mode == "Quick" else "Researching English etymology and historical sources…"):
                 try:
                     st.session_state["english_word_analysis"] = analyze(english_word.strip(), "English", research_mode)
@@ -796,6 +805,9 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
             if not english_historical_word.strip():
                 st.warning("Please enter an English word.")
             else:
+                st.session_state.pop("english_historical_text_pdf", None)
+                st.session_state.pop("english_historical_text_pdf_filename", None)
+                st.session_state.pop("english_historical_text_pdf_error", None)
                 with st.spinner("Searching historical English texts and scholarly resources…"):
                     try:
                         st.session_state["english_historical_text_result"] = explore_historical_text(english_historical_word.strip(), "English")
