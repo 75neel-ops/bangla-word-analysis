@@ -512,7 +512,8 @@ with st.expander("📜 Historical Text Explorer — ঐতিহাসিক প
         corpus_result = st.session_state["shangkhachil_result"]
         st.caption(f"API country: {corpus_result.get('country') or 'not reported'} · Returned passages: {corpus_result.get('count', 0)}")
         if corpus_result.get("country") and corpus_result["country"] != "IN":
-            st.warning("API-র country ভারত (IN) নয়। তাই এই ফলাফলকে ভারতের copyright availability বা ভারত-নির্দিষ্ট corpus coverage-এর প্রমাণ হিসেবে ব্যবহার করবেন না।")
+            st.warning("এই অনুসন্ধানটি Streamlit Community Cloud সার্ভার থেকে পাঠানো হয়েছে; Community Cloud বর্তমানে যুক্তরাষ্ট্রে host করা হয়। তাই API country US দেখাচ্ছে—এটি আপনার অবস্থান নয়। এই ফলাফলকে ভারতের copyright availability বা ভারত-নির্দিষ্ট corpus coverage-এর প্রমাণ হিসেবে ব্যবহার করবেন না।")
+            st.markdown("[ভারত থেকে সরাসরি browser-based API playground-এ পরীক্ষা করুন](https://shangkhachil.com/api-docs/) — ওই পৃষ্ঠার Playground আপনার browser থেকে request পাঠায়, তাই সেখানে আপনার browser-এর country ব্যবহৃত হবে।")
         if corpus_result.get("corpus_version"):
             st.caption(f"Corpus release: {corpus_result['corpus_version']}")
         if corpus_result.get("hits"):
