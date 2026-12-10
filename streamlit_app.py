@@ -95,11 +95,11 @@ def build_research_pdf(title: str, word: str, language: str, mode: str, sections
         "title": ParagraphStyle("ReportTitle", fontName=font_name, fontSize=22, leading=30, textColor=colors.HexColor("#182c44"), alignment=TA_CENTER, spaceAfter=10, shaping=shaping),
         "subtitle": ParagraphStyle("ReportSubtitle", fontName=font_name, fontSize=10, leading=16, textColor=colors.HexColor("#6b7280"), alignment=TA_CENTER, spaceAfter=18, shaping=shaping),
         "h1": ParagraphStyle("ReportH1", fontName=font_name, fontSize=16, leading=22, textColor=colors.HexColor("#8c3949"), spaceBefore=13, spaceAfter=7, keepWithNext=True, shaping=shaping),
-        "h2": ParagraphStyle("ReportH2", fontName=font_name, fontSize=13, leading=19, textColor=colors.HexColor("#182c44"), spaceBefore=10, spaceAfter=5, keepWithNext=True, shaping=1),
-        "h3": ParagraphStyle("ReportH3", fontName=font_name, fontSize=11, leading=16, textColor=colors.HexColor("#355c7e"), spaceBefore=7, spaceAfter=4, keepWithNext=True, shaping=1),
+        "h2": ParagraphStyle("ReportH2", fontName=font_name, fontSize=13, leading=19, textColor=colors.HexColor("#182c44"), spaceBefore=10, spaceAfter=5, keepWithNext=True, shaping=shaping),
+        "h3": ParagraphStyle("ReportH3", fontName=font_name, fontSize=11, leading=16, textColor=colors.HexColor("#355c7e"), spaceBefore=7, spaceAfter=4, keepWithNext=True, shaping=shaping),
         "body": ParagraphStyle("ReportBody", fontName=font_name, fontSize=9.5, leading=16, textColor=colors.HexColor("#263445"), spaceAfter=5, shaping=1, splitLongWords=1),
-        "quote": ParagraphStyle("ReportQuote", fontName=font_name, fontSize=10, leading=17, textColor=colors.HexColor("#5b4631"), leftIndent=14, rightIndent=10, borderColor=colors.HexColor("#d7a84b"), borderWidth=1, borderPadding=8, spaceBefore=4, spaceAfter=8, shaping=1),
-        "small": ParagraphStyle("ReportSmall", fontName=font_name, fontSize=8, leading=12, textColor=colors.HexColor("#6b7280"), spaceAfter=4, shaping=1),
+        "quote": ParagraphStyle("ReportQuote", fontName=font_name, fontSize=10, leading=17, textColor=colors.HexColor("#5b4631"), leftIndent=14, rightIndent=10, borderColor=colors.HexColor("#d7a84b"), borderWidth=1, borderPadding=8, spaceBefore=4, spaceAfter=8, shaping=shaping),
+        "small": ParagraphStyle("ReportSmall", fontName=font_name, fontSize=8, leading=12, textColor=colors.HexColor("#6b7280"), spaceAfter=4, shaping=shaping),
     }
 
     def add_page_number(canvas, doc):
