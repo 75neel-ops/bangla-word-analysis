@@ -36,16 +36,40 @@ FIELDS = [
     ("reliability_note", "বিশ্লেষণের সীমা ও নির্ভরযোগ্যতা"),
 ]
 
-PROPERTIES = {
-    "word": {"type": "string"},
-    "pronunciation": {"type": "string"},
-    **{key: {"type": "string"} for key, _ in FIELDS},
+MODE_FIELDS = {
+    "Quick": [
+        "letter_analysis", "formation_analysis", "semantic_analysis",
+        "synonyms", "antonyms", "part_of_speech", "syntax_analysis",
+        "reliability_note",
+    ],
+    "Standard": [
+        "letter_analysis", "prakriti", "prefix", "suffix", "anusarga",
+        "formation_analysis", "origin_analysis", "comparative_etymology",
+        "semantic_analysis", "synonyms", "antonyms", "part_of_speech",
+        "syntax_analysis", "historical_semantics", "phonology_orthography",
+        "grammar_morphology", "collocations_idioms", "reliability_note",
+    ],
+    "Deep Research": [key for key, _ in FIELDS],
 }
-SCHEMA = {
-    "type": "object",
-    "properties": PROPERTIES,
-    "required": list(PROPERTIES),
+
+MODE_DESCRIPTIONS = {
+    "Quick": "দ্রুত অভিধান: অর্থ, শব্দগঠন, পদ, সমার্থক ও বিপরীতার্থক শব্দ। বাহ্যিক ওয়েব অনুসন্ধান করা হবে না।",
+    "Standard": "মাঝারি গবেষণা: শব্দের উৎস, অর্থের ইতিহাস, IPA, ব্যাকরণ ও তুলনামূলক ব্যুৎপত্তি—প্রাসঙ্গিক ওয়েব সূত্রসহ।",
+    "Deep Research": "বিস্তৃত গবেষণা: প্রাচীনতম ব্যবহার, ঐতিহাসিক উদ্ধৃতি, গ্রন্থপঞ্জি, উপভাষা, প্রাচীন ভাষা ও সব বিস্তারিত বিভাগ।",
 }
+
+def schema_for_mode(mode: str):
+    selected = MODE_FIELDS[mode]
+    properties = {
+        "word": {"type": "string"},
+        "pronunciation": {"type": "string"},
+        **{key: {"type": "string"} for key in selected},
+    }
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+    }
 
 st.set_page_config(page_title="বাংলা শব্দ বিশ্লেষণ", page_icon="icon.svg", layout="wide")
 st.markdown(
@@ -105,10 +129,20 @@ with st.sidebar:
         donation_dialog()
 
 
-def build_prompt(word: str, language: str = "Bengali") -> str:
+def build_prompt(word: str, language: str = "Bengali", mode: str = "Standard") -> str:
     language_name = "বাংলা" if language == "Bengali" else "ইংরেজি"
     source_guidance = "বাংলা অভিধান ও দক্ষিণ এশীয় ভাষাতাত্ত্বিক সূত্র" if language == "Bengali" else "বিশ্বস্ত ইংরেজি etymological dictionaries, historical corpora, specialist dictionaries এবং peer-reviewed linguistic sources"
-    return f"""“{word}” {language_name} শব্দটির একটি স্বতন্ত্র, সূত্র-সমর্থিত ভাষাতাত্ত্বিক বিশ্লেষণ তৈরি করুন। Google Search ব্যবহার করে একাধিক নির্ভরযোগ্য {source_guidance} যাচাই করুন। সব ব্যাখ্যা সহজ বাংলায় লিখুন এবং JSON schema-র প্রতিটি ঘর পূরণ করুন।
+    research_instruction = {
+        "Quick": "কোনো Google Search বা বাহ্যিক ওয়েব অনুসন্ধান করবেন না। প্রচলিত ও নির্ভরযোগ্য ভাষাগত জ্ঞান থেকে সংক্ষিপ্ত অভিধান-উত্তর দিন; অনিশ্চিত ঐতিহাসিক দাবি করবেন না।",
+        "Standard": f"শুধু শব্দটির উৎস, প্রধান অর্থ, উচ্চারণ ও ব্যাকরণের জন্য প্রাসঙ্গিক ২-৪টি নির্ভরযোগ্য {source_guidance} অনুসন্ধান করুন। অপ্রাসঙ্গিক ভাষাপরিবার বা উৎস খুঁজবেন না।",
+        "Deep Research": f"Google Search ব্যবহার করে একাধিক নির্ভরযোগ্য {source_guidance}, ঐতিহাসিক অভিধান, corpus ও গবেষণা-উৎস যাচাই করুন। প্রতিটি ঐতিহাসিক দাবির পক্ষে প্রমাণ খুঁজুন।",
+    }[mode]
+    mode_scope = {
+        "Quick": "শুধু Quick mode-এর schema-তে থাকা ঘরগুলো সংক্ষেপে পূরণ করুন।",
+        "Standard": "Standard mode-এর ঘরগুলোতে মাঝারি গভীরতার, সূত্র-সমর্থিত উত্তর দিন; প্রমাণ না থাকলে অনিশ্চয়তা জানান।",
+        "Deep Research": "Deep Research mode-এর প্রতিটি ঘরে বিস্তারিত, সূত্র-সমর্থিত উত্তর দিন।",
+    }[mode]
+    return f"""“{word}” {language_name} শব্দটির একটি স্বতন্ত্র ভাষাতাত্ত্বিক বিশ্লেষণ তৈরি করুন। {research_instruction} সব ব্যাখ্যা সহজ বাংলায় লিখুন। {mode_scope} JSON schema-র প্রতিটি ঘর পূরণ করুন।
 বিশ্লেষণের নিয়ম:
 - বর্ণ বিশ্লেষণে বানানের অক্ষর, কারচিহ্ন ও যুক্তবর্ণ আলাদা করে দেখান; বানানভুল ধরে নিলে জানান।
 - প্রকৃতি/মূল শব্দ, উপসর্গ, প্রত্যয়, অনুসর্গ, শব্দগঠন এবং সন্ধি—প্রতিটি আলাদা করে বিচার করুন। কোনোটি প্রযোজ্য না হলে “প্রযোজ্য নয়” বলুন; কল্পিত উপাদান বানাবেন না।
@@ -138,7 +172,7 @@ def build_prompt(word: str, language: str = "Bengali") -> str:
 - কোনো নির্দিষ্ট লেখক, অভিধান বা ব্যক্তির নাম/পদ্ধতির নামে উত্তর দেবেন না; ব্যাখ্যাটি নিজস্ব ও সূত্রনির্ভর রাখুন।
 - শুধু JSON ফেরত দিন। প্রতিটি ঘরে তথ্য না থাকলে সংক্ষেপে কী জানা যায়নি বলুন।"""
 
-def analyze(word: str, language: str = "Bengali"):
+def analyze(word: str, language: str = "Bengali", mode: str = "Standard"):
     try:
         api_key = st.secrets["GEMINI_API_KEY"]
     except Exception as exc:
@@ -148,10 +182,10 @@ def analyze(word: str, language: str = "Bengali"):
 
     payload = {
         "model": MODEL,
-        "input": build_prompt(word, language),
-        "tools": [{"type": "google_search"}],
+        "input": build_prompt(word, language, mode),
+        **({"tools": [{"type": "google_search"}]} if mode != "Quick" else {}),
         "generation_config": {"thinking_level": "low"},
-        "response_format": {"type": "text", "mime_type": "application/json", "schema": SCHEMA},
+        "response_format": {"type": "text", "mime_type": "application/json", "schema": schema_for_mode(mode)},
     }
     try:
         response = requests.post(
@@ -204,7 +238,21 @@ def analyze(word: str, language: str = "Bengali"):
         raise RuntimeError("বিশ্লেষণের JSON পড়া যায়নি। আবার চেষ্টা করুন।") from exc
 
     unique_sources = {source["url"]: source for source in sources}
-    return data, list(unique_sources.values())
+    return data, list(unique_sources.values()), mode
+
+st.markdown("### গবেষণার স্তর / Research mode")
+research_mode = st.radio(
+    "কতটা বিস্তারিত বিশ্লেষণ চান?",
+    options=["Quick", "Standard", "Deep Research"],
+    format_func=lambda mode: {
+        "Quick": "Quick · দ্রুত",
+        "Standard": "Standard · মাঝারি",
+        "Deep Research": "Deep Research · বিস্তারিত",
+    }[mode],
+    horizontal=True,
+    index=1,
+)
+st.info(MODE_DESCRIPTIONS[research_mode])
 
 with st.form("word-search", clear_on_submit=False):
     word = st.text_input("বাংলা শব্দ", placeholder="একটি বাংলা শব্দ লিখুন…", max_chars=80)
@@ -216,7 +264,7 @@ if submitted:
     else:
         with st.spinner("ওয়েব সূত্র খোঁজা ও বিশ্লেষণ চলছে…"):
             try:
-                st.session_state["word_analysis"] = analyze(word.strip(), "Bengali")
+                st.session_state["word_analysis"] = analyze(word.strip(), "Bengali", research_mode)
                 st.session_state.pop("analysis_error", None)
             except RuntimeError as exc:
                 st.session_state.pop("word_analysis", None)
@@ -228,14 +276,16 @@ if st.session_state.get("analysis_error"):
 def render_analysis(result_key: str, section_title: str, language: str = "Bengali"):
     if not st.session_state.get(result_key):
         return
-    data, sources = st.session_state[result_key]
+    data, sources, result_mode = st.session_state[result_key]
     st.divider()
     st.subheader(section_title)
     st.title(data.get("word") or "শব্দ")
     st.caption("ওয়েব-সূত্রভিত্তিক বিশ্লেষণ  ·  " + (data.get("pronunciation") or "উচ্চারণ অনির্দিষ্ট"))
-    for start in range(0, len(FIELDS), 2):
+    selected_fields = [(key, label) for key, label in FIELDS if key in MODE_FIELDS[result_mode]]
+    st.caption({"Quick": "Quick analysis", "Standard": "Standard research", "Deep Research": "Deep historical research"}[result_mode])
+    for start in range(0, len(selected_fields), 2):
         columns = st.columns(2)
-        for column, (key, label) in zip(columns, FIELDS[start:start + 2]):
+        for column, (key, label) in zip(columns, selected_fields[start:start + 2]):
             with column:
                 with st.container(border=True):
                     english_labels = {
@@ -275,7 +325,7 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
         else:
             with st.spinner("Researching English etymology and historical sources…"):
                 try:
-                    st.session_state["english_word_analysis"] = analyze(english_word.strip(), "English")
+                    st.session_state["english_word_analysis"] = analyze(english_word.strip(), "English", research_mode)
                     st.session_state.pop("english_analysis_error", None)
                 except RuntimeError as exc:
                     st.session_state.pop("english_word_analysis", None)
