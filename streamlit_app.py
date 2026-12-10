@@ -260,15 +260,26 @@ def explore_historical_text(word: str, language: str = "Bengali"):
         "unverified_leads": {"type": "string"}, "no_result_note": {"type": "string"},
         "limitations": {"type": "string"}},
         "required": ["search_scope", "findings", "unverified_leads", "no_result_note", "limitations"]}
-    prompt = (
-        f'Search for exact {language} word "{word}" in digitised historical texts. '
-        "Run a broad, multi-angle search rather than stopping after the first two examples. Search separately across: Charyapada; early and medieval Bengali poetry; Mangal-kavya; Vaishnava and Shakta literature; narrative and folk literature; prose and letters; early printed Bengali books and newspapers; historical dictionaries; scholarly editions; academic articles and digitised text repositories. "
-        "Search the exact modern spelling and plausible historically attested spelling variants, inflected forms and orthographic variants. Do not invent variants: explain the basis for each searched variant. Search for quotations and concordance/context passages, not only dictionary entries or general pages. "
-        "Aim to return 8-15 distinct, independently traceable occurrences when the available evidence genuinely supports that many. Cover different periods and genres. If fewer than 8 can be verified, return all that can be verified and explicitly state that the evidence found is limited; never pad the list with guesses or duplicate passages. "
-        "For every occurrence, list: exact original form; short quotation only when visible in the source; author/work; date or date range and the basis for dating; genre/period; edition/editor/publisher; page/verse/line/folio if visible; direct source URL; contextual meaning; and evidence class (primary text, scholarly edition, catalogue, secondary discussion, or unverified lead). Group findings chronologically and avoid counting the same passage in multiple editions as independent occurrences. "
-        "Never invent quotations, dates, pages, authors, spellings, manuscript shelfmarks or URLs. A dictionary headword is not a dated primary-text occurrence. Distinguish an original primary text from a modern edition, catalogue record and secondary discussion. If a source only mentions the word without showing the passage, do not present it as a quotation or verified occurrence. "
-        "Keep unverified leads in a separate section. Include a search coverage note listing periods, genres, spelling variants and repository types actually searched, and identify important gaps. State that web search is not an exhaustive corpus search and no result does not prove historical absence."
-    )
+    if language == "English":
+        prompt = (
+            f'Search for the exact English word "{word}" in digitised historical texts and historical corpora. '
+            "Run a broad multi-angle search across Old English, Middle English, Early Modern English and Modern English where relevant. Prioritise historical dictionaries and text collections such as the Oxford English Dictionary (consult only accessible entries; do not imply subscription access), Middle English Dictionary, Dictionary of Old English resources, Early English Books Online, Corpus of Middle English Prose and Verse, Google Books, Internet Archive, HathiTrust catalogue, historical newspapers and academic corpora. "
+            "Search the headword, historically attested spelling variants, inflected forms and relevant compounds. Explain the basis for variants; do not invent them. Search for actual contextual quotations and concordance evidence, not just dictionary definitions. "
+            "Aim for 8-15 distinct, independently traceable occurrences across periods and genres when evidence supports that many. If fewer than 8 can be verified, return all verified examples and explain the limitation; never pad with guesses or duplicate passages. "
+            "For each occurrence provide exact spelling as printed, short quotation only when visible in a reliable source, author/work, date or date range and dating basis, period/genre, edition/editor/publisher, page/line/entry if visible, direct source URL, contextual sense and evidence class (primary text, scholarly edition, historical dictionary quotation, catalogue, secondary discussion or unverified lead). Group chronologically and do not count the same passage in multiple editions as separate occurrences. "
+            "Distinguish a historical dictionary's quotation evidence from direct inspection of the underlying primary text. Never invent quotations, dates, pages, authors, variant spellings, shelfmarks or URLs. If a source merely mentions a title or word without showing the passage, do not present it as a verified quotation. "
+            "Keep unverified leads separate. Include a search coverage note listing periods, genres, variants and repositories actually searched, plus important gaps. State that web search is not an exhaustive corpus search and absence of a result does not prove historical absence. Write the report in English."
+        )
+    else:
+        prompt = (
+            f'Search for exact {language} word "{word}" in digitised historical texts. '
+            "Run a broad, multi-angle search rather than stopping after the first two examples. Search separately across: Charyapada; early and medieval Bengali poetry; Mangal-kavya; Vaishnava and Shakta literature; narrative and folk literature; prose and letters; early printed Bengali books and newspapers; historical dictionaries; scholarly editions; academic articles and digitised text repositories. "
+            "Search the exact modern spelling and plausible historically attested spelling variants, inflected forms and orthographic variants. Do not invent variants: explain the basis for each searched variant. Search for quotations and concordance/context passages, not only dictionary entries or general pages. "
+            "Aim to return 8-15 distinct, independently traceable occurrences when the available evidence genuinely supports that many. Cover different periods and genres. If fewer than 8 can be verified, return all that can be verified and explicitly state that the evidence found is limited; never pad the list with guesses or duplicate passages. "
+            "For every occurrence, list: exact original form; short quotation only when visible in the source; author/work; date or date range and the basis for dating; genre/period; edition/editor/publisher; page/verse/line/folio if visible; direct source URL; contextual meaning; and evidence class (primary text, scholarly edition, catalogue, secondary discussion, or unverified lead). Group findings chronologically and avoid counting the same passage in multiple editions as independent occurrences. "
+            "Never invent quotations, dates, pages, authors, spellings, manuscript shelfmarks or URLs. A dictionary headword is not a dated primary-text occurrence. Distinguish an original primary text from a modern edition, catalogue record and secondary discussion. If a source only mentions the word without showing the passage, do not present it as a quotation or verified occurrence. "
+            "Keep unverified leads in a separate section. Include a search coverage note listing periods, genres, spelling variants and repository types actually searched, and identify important gaps. State that web search is not an exhaustive corpus search and no result does not prove historical absence. Write the report in Bengali."
+        )
     payload = {"model": MODEL, "input": prompt, "tools": [{"type": "google_search"}],
         "generation_config": {"thinking_level": "medium"},
         "response_format": {"type": "text", "mime_type": "application/json", "schema": schema}}
@@ -469,3 +480,42 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
     if st.session_state.get("english_analysis_error"):
         st.error(st.session_state["english_analysis_error"])
     render_analysis("english_word_analysis", "English Word Analysis", "English")
+    with st.expander("📜 English Historical Text Explorer", expanded=False):
+        st.write("Search Old, Middle, Early Modern and Modern English texts, historical dictionary quotations, digitised books and academic corpora. It aims for 8–15 distinct occurrences when evidence permits; it will not invent examples to fill the target. Web search is not an exhaustive corpus search.")
+        with st.form("english-historical-text-explorer-form", clear_on_submit=False):
+            english_historical_word = st.text_input("English word to trace historically", placeholder="e.g. light, nice, awful", max_chars=80)
+            english_historical_submit = st.form_submit_button("Search historical English texts", type="primary", use_container_width=True)
+        if english_historical_submit:
+            if not english_historical_word.strip():
+                st.warning("Please enter an English word.")
+            else:
+                with st.spinner("Searching historical English texts and scholarly resources…"):
+                    try:
+                        st.session_state["english_historical_text_result"] = explore_historical_text(english_historical_word.strip(), "English")
+                        st.session_state.pop("english_historical_text_error", None)
+                    except RuntimeError as exc:
+                        st.session_state.pop("english_historical_text_result", None)
+                        st.session_state["english_historical_text_error"] = str(exc)
+        if st.session_state.get("english_historical_text_error"):
+            st.error(st.session_state["english_historical_text_error"])
+        if st.session_state.get("english_historical_text_result"):
+            english_historical_data, english_historical_sources = st.session_state["english_historical_text_result"]
+            st.markdown("#### Search coverage")
+            st.markdown(english_historical_data.get("search_scope") or "Search coverage was not specified.")
+            st.markdown("#### Verifiable historical occurrences")
+            st.markdown(english_historical_data.get("findings") or "No verifiable occurrence was returned.")
+            if english_historical_data.get("no_result_note"):
+                st.info(english_historical_data["no_result_note"])
+            if english_historical_data.get("unverified_leads"):
+                st.markdown("#### Leads requiring further verification")
+                st.markdown(english_historical_data["unverified_leads"])
+            if english_historical_data.get("limitations"):
+                st.markdown("#### Limitations")
+                st.markdown(english_historical_data["limitations"])
+            st.markdown("#### Web sources returned by search")
+            if english_historical_sources:
+                for item in english_historical_sources:
+                    st.markdown(f"- [{item['title']}]({item['url']})")
+            else:
+                st.caption("No Google Search citations were returned for this search.")
+
