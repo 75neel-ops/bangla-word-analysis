@@ -90,9 +90,10 @@ def build_research_pdf(title: str, word: str, language: str, mode: str, sections
                 "বাংলা PDF font ডাউনলোড করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার PDF তৈরি করুন।"
             ) from last_error
 
+    shaping = 1 if language == "Bengali" else 0
     styles = {
-        "title": ParagraphStyle("ReportTitle", fontName=font_name, fontSize=22, leading=30, textColor=colors.HexColor("#182c44"), alignment=TA_CENTER, spaceAfter=10, shaping=1),
-        "subtitle": ParagraphStyle("ReportSubtitle", fontName=font_name, fontSize=10, leading=16, textColor=colors.HexColor("#6b7280"), alignment=TA_CENTER, spaceAfter=18, shaping=1),
+        "title": ParagraphStyle("ReportTitle", fontName=font_name, fontSize=22, leading=30, textColor=colors.HexColor("#182c44"), alignment=TA_CENTER, spaceAfter=10, shaping=shaping),
+        "subtitle": ParagraphStyle("ReportSubtitle", fontName=font_name, fontSize=10, leading=16, textColor=colors.HexColor("#6b7280"), alignment=TA_CENTER, spaceAfter=18, shaping=shaping),
         "h1": ParagraphStyle("ReportH1", fontName=font_name, fontSize=16, leading=22, textColor=colors.HexColor("#8c3949"), spaceBefore=13, spaceAfter=7, keepWithNext=True, shaping=1),
         "h2": ParagraphStyle("ReportH2", fontName=font_name, fontSize=13, leading=19, textColor=colors.HexColor("#182c44"), spaceBefore=10, spaceAfter=5, keepWithNext=True, shaping=1),
         "h3": ParagraphStyle("ReportH3", fontName=font_name, fontSize=11, leading=16, textColor=colors.HexColor("#355c7e"), spaceBefore=7, spaceAfter=4, keepWithNext=True, shaping=1),
@@ -107,7 +108,7 @@ def build_research_pdf(title: str, word: str, language: str, mode: str, sections
         canvas.line(42, 38, A4[0] - 42, 38)
         canvas.setFont("Helvetica", 8)
         canvas.setFillColor(colors.HexColor("#7b8188"))
-        canvas.drawString(42, 25, "বাংলা শব্দ বিশ্লেষণ" if language == "Bengali" else "Bangla Word Analysis")
+        canvas.drawString(42, 25, "Bangla Word Analysis")
         canvas.drawRightString(A4[0] - 42, 25, f"Page {doc.page}")
         canvas.restoreState()
 
@@ -666,9 +667,9 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
         "textual_evidence": "Textual Evidence & Quotations", "bibliography": "Bibliography",
         "phonology_orthography": "Phonology, IPA & Spelling History", "dialectology_register": "Dialects & Register",
         "grammar_morphology": "Grammar & Morphology", "collocations_idioms": "Collocations, Idioms & Proverbs",
-    }.get(key, label), data.get(key, "")) for key, label in FIELDS if key in MODE_FIELDS[result_mode]]
+    }.get(key, label), data.get(key, "")) for key, label in FIELDS if key in MODE_FIELDS[result_mode] and key not in ("evidence_panel", "reliability_note")]
     pdf_sections.insert(0, ("গবেষণার নির্ভরযোগ্যতা ও প্রমাণ" if language == "Bengali" else "Research Reliability & Evidence", data.get("evidence_panel") or data.get("reliability_note", "")))
-    safe_word = re.sub(r"[^\\w-]+", "-", str(data.get("word") or "word")).strip("-") or "word"
+    safe_word = re.sub(r"[^\w-]+", "-", str(data.get("word") or "word")).strip("-") or "word"
     render_pdf_export(
         "গবেষণা প্রতিবেদন PDF তৈরি করুন" if language == "Bengali" else "Create research report PDF",
         f"{result_key}_pdf", f"{safe_word}-word-analysis.pdf",
@@ -760,7 +761,7 @@ with st.expander("📜 Historical Text Explorer — ঐতিহাসিক প
         ]
         render_pdf_export(
             "ঐতিহাসিক গবেষণা PDF তৈরি করুন", "historical_text_pdf",
-            f"{re.sub(r'[^\\w-]+', '-', historical_word.strip()).strip('-') or 'word'}-historical-research.pdf",
+            f"{re.sub(r'[^\w-]+', '-', historical_word.strip()).strip('-') or 'word'}-historical-research.pdf",
             "ঐতিহাসিক শব্দ গবেষণা প্রতিবেদন", historical_word.strip(), "Bengali", "Deep Research",
             historical_sections, historical_sources,
         )
