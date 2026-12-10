@@ -776,7 +776,7 @@ def classify_source_hint(url: str) -> str:
         return "DOI / scholarly identifier"
     if any(token in host for token in ("jstor.org", "academic.oup.com", "cambridge.org", "brill.com", "springer.com", "tandfonline.com", "wiley.com", "sciencedirect.com")):
         return "Academic publisher / research platform"
-    if any(token in host for token in ("archive.org", " hathitrust.org", "books.google.", "eebo")):
+    if any(token in host for token in ("archive.org", "hathitrust.org", "books.google.", "eebo")):
         return "Digital archive / library platform"
     if any(token in host for token in ("blogspot.", "wordpress.com", "medium.com", "wikipedia.org")):
         return "General / community reference site"
