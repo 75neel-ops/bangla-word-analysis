@@ -176,6 +176,31 @@ def render_research_library():
                 file_name="bangla-word-analysis-library-backup.json",
                 mime="application/json", key="research_library_backup",
             )
+            st.markdown("#### সংরক্ষিত প্রতিবেদন মুছুন")
+            st.caption("যে প্রতিবেদনগুলি মুছতে চান, সেগুলি নির্বাচন করুন। একসঙ্গে একাধিক প্রতিবেদনও মুছতে পারবেন।")
+            delete_labels = [
+                f"{item.get('word','Word')} · {item.get('language','')} · {item.get('kind','Research')} · {item.get('saved_at','')[:16]} · #{index + 1}"
+                for index, item in enumerate(library)
+            ]
+            selected_for_deletion = st.multiselect(
+                "মুছে ফেলার জন্য প্রতিবেদন নির্বাচন করুন",
+                options=delete_labels,
+                key="research_library_delete_selection",
+                placeholder="এক বা একাধিক প্রতিবেদন বেছে নিন",
+            )
+            if selected_for_deletion:
+                st.warning(f"{len(selected_for_deletion)}টি প্রতিবেদন মুছে ফেলা হবে। এই কাজটি ফিরিয়ে আনা যাবে না।")
+                if st.button(f"নির্বাচিত {len(selected_for_deletion)}টি প্রতিবেদন মুছে ফেলুন", type="primary", key="research_library_delete_selected"):
+                    selected_set = set(selected_for_deletion)
+                    library[:] = [
+                        item for label, item in zip(delete_labels, library)
+                        if label not in selected_set
+                    ]
+                    st.session_state.pop("research_library_selected_pdf", None)
+                    st.session_state.pop("research_library_pdf_id", None)
+                    st.session_state.pop("research_library_pdf_error", None)
+                    st.session_state.pop("research_library_delete_selection", None)
+                    st.rerun()
             labels = [
                 f"{item.get('word','Word')} · {item.get('language','')} · {item.get('kind','Research')} · {item.get('saved_at','')[:16]} · #{index + 1}"
                 for index, item in enumerate(library)
