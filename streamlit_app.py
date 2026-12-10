@@ -33,6 +33,7 @@ FIELDS = [
     ("dialectology_register", "উপভাষা, আঞ্চলিক প্রয়োগ ও Register"),
     ("grammar_morphology", "ব্যাকরণগত বৈশিষ্ট্য ও রূপতত্ত্ব / Grammar & Morphology"),
     ("collocations_idioms", "সহাবস্থান, বাগধারা ও প্রবাদ / Collocations & Idioms"),
+    ("evidence_panel", "গবেষণার নির্ভরযোগ্যতা ও প্রমাণ / Research Reliability & Evidence"),
     ("reliability_note", "বিশ্লেষণের সীমা ও নির্ভরযোগ্যতা"),
 ]
 
@@ -40,14 +41,14 @@ MODE_FIELDS = {
     "Quick": [
         "letter_analysis", "formation_analysis", "semantic_analysis",
         "synonyms", "antonyms", "part_of_speech", "syntax_analysis",
-        "reliability_note",
+        "reliability_note", "evidence_panel",
     ],
     "Standard": [
         "letter_analysis", "prakriti", "prefix", "suffix", "anusarga",
         "formation_analysis", "origin_analysis",
         "semantic_analysis", "synonyms", "antonyms", "part_of_speech",
         "syntax_analysis", "historical_semantics", "phonology_orthography",
-        "grammar_morphology", "collocations_idioms", "reliability_note",
+        "grammar_morphology", "collocations_idioms", "evidence_panel", "reliability_note",
     ],
     "Deep Research": [key for key, _ in FIELDS],
 }
@@ -137,12 +138,17 @@ def build_prompt(word: str, language: str = "Bengali", mode: str = "Standard") -
         "Standard": f"শুধু শব্দটির উৎস, প্রধান অর্থ, উচ্চারণ ও ব্যাকরণের জন্য প্রাসঙ্গিক ২-৪টি নির্ভরযোগ্য {source_guidance} অনুসন্ধান করুন। অপ্রাসঙ্গিক ভাষাপরিবার বা উৎস খুঁজবেন না।",
         "Deep Research": f"Google Search ব্যবহার করে একাধিক নির্ভরযোগ্য {source_guidance}, ঐতিহাসিক অভিধান, corpus ও গবেষণা-উৎস যাচাই করুন। প্রতিটি ঐতিহাসিক দাবির পক্ষে প্রমাণ খুঁজুন।",
     }[mode]
+    evidence_instruction = {
+        "Quick": "evidence_panel-এ সংক্ষিপ্তভাবে বলুন এটি ওয়েব-যাচাইবিহীন প্রাথমিক উত্তর; কোন দাবিগুলো সাধারণ ভাষাজ্ঞানভিত্তিক, কোথায় অনিশ্চয়তা আছে, এবং কী যাচাই করা হয়নি। কোনো উৎস বা যাচাইয়ের দাবি করবেন না।",
+        "Standard": "evidence_panel-এ প্রধান দাবিগুলোর পাশে কোন অনুসন্ধানকৃত উৎস সেগুলো সমর্থন করে তা সংক্ষেপে দেখান। প্রতিষ্ঠিত, probable, debated বা unverified হিসেবে confidence চিহ্নিত করুন; উৎসে সমর্থন না থাকলে তা বলুন।",
+        "Deep Research": "evidence_panel-এ গুরুত্বপূর্ণ প্রতিটি ঐতিহাসিক/ব্যুৎপত্তিগত দাবির সঙ্গে সংশ্লিষ্ট উৎস বা উদ্ধৃতির যোগসূত্র দিন; প্রতিষ্ঠিত, probable, debated, speculative বা unverified confidence দিন; বিরোধী প্রমাণ, অনুপস্থিত উৎস, অনিশ্চিত তারিখ/পৃষ্ঠা এবং আরও যাচাই প্রয়োজন এমন দাবি আলাদা করুন। শুধু বাস্তবে পরীক্ষা করা উৎসকেই consulted বলুন।",
+    }[mode]
     mode_scope = {
         "Quick": "শুধু Quick mode-এর schema-তে থাকা ঘরগুলো সংক্ষেপে পূরণ করুন।",
         "Standard": "Standard mode-এর ঘরগুলোতে মাঝারি গভীরতার, সূত্র-সমর্থিত উত্তর দিন; প্রমাণ না থাকলে অনিশ্চয়তা জানান।",
         "Deep Research": "Deep Research mode-এর প্রতিটি ঘরে বিস্তারিত, সূত্র-সমর্থিত উত্তর দিন।",
     }[mode]
-    return f"""“{word}” {language_name} শব্দটির একটি স্বতন্ত্র ভাষাতাত্ত্বিক বিশ্লেষণ তৈরি করুন। {research_instruction} সব ব্যাখ্যা সহজ বাংলায় লিখুন। {mode_scope} JSON schema-র প্রতিটি ঘর পূরণ করুন।
+    return f"""“{word}” {language_name} শব্দটির একটি স্বতন্ত্র ভাষাতাত্ত্বিক বিশ্লেষণ তৈরি করুন। {research_instruction} সব ব্যাখ্যা সহজ বাংলায় লিখুন। {mode_scope} {evidence_instruction} JSON schema-র প্রতিটি ঘর পূরণ করুন।
 বিশ্লেষণের নিয়ম:
 - বর্ণ বিশ্লেষণে বানানের অক্ষর, কারচিহ্ন ও যুক্তবর্ণ আলাদা করে দেখান; বানানভুল ধরে নিলে জানান।
 - প্রকৃতি/মূল শব্দ, উপসর্গ, প্রত্যয়, অনুসর্গ, শব্দগঠন এবং সন্ধি—প্রতিটি আলাদা করে বিচার করুন। কোনোটি প্রযোজ্য না হলে “প্রযোজ্য নয়” বলুন; কল্পিত উপাদান বানাবেন না।
@@ -281,6 +287,16 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
     st.subheader(section_title)
     st.title(data.get("word") or "শব্দ")
     st.caption("ওয়েব-সূত্রভিত্তিক বিশ্লেষণ  ·  " + (data.get("pronunciation") or "উচ্চারণ অনির্দিষ্ট"))
+    evidence_title = "Research Reliability & Evidence" if language == "English" else "গবেষণার নির্ভরযোগ্যতা ও প্রমাণ"
+    with st.container(border=True):
+        st.markdown(f"**{evidence_title}**")
+        if result_mode == "Quick":
+            st.caption("Quick: প্রাথমিক ভাষাগত উত্তর; বাহ্যিক উৎস দিয়ে যাচাই করা হয়নি।")
+        elif result_mode == "Standard":
+            st.caption("Standard: প্রধান দাবির পক্ষে ব্যবহৃত উৎস ও confidence দেখুন।")
+        else:
+            st.caption("Deep Research: দাবি-ভিত্তিক প্রমাণ, বিরোধী মত ও অনিশ্চয়তার বিস্তারিত মূল্যায়ন।")
+        st.write(data.get("evidence_panel") or data.get("reliability_note") or "প্রমাণের পর্যাপ্ত বিবরণ পাওয়া যায়নি।")
     selected_fields = [(key, label) for key, label in FIELDS if key in MODE_FIELDS[result_mode]]
     st.caption({"Quick": "Quick analysis", "Standard": "Standard research", "Deep Research": "Deep historical research"}[result_mode])
     for start in range(0, len(selected_fields), 2):
