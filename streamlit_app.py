@@ -296,7 +296,7 @@ def explore_historical_text(word: str, language: str = "Bengali"):
             "Search the headword, historically attested spelling variants, inflected forms and relevant compounds. Explain the basis for variants; do not invent them. Search for actual contextual quotations and concordance evidence, not just dictionary definitions. "
             "Aim for 8-15 distinct, independently traceable occurrences across periods and genres when evidence supports that many. If fewer than 8 can be verified, return all verified examples and explain the limitation; never pad with guesses or duplicate passages. "
             "FORMAT THE FINDINGS FOR EASY READING: use a separate Markdown heading for each period; then give every occurrence its own subheading such as '### 1. Old English — Beowulf'. Put the short quotation on its own blockquote line. Put author/work, date and dating basis, genre, edition, page/line, contextual sense and evidence class in separate concise bullets. Put the direct source URL on its own Source bullet. Leave a blank line between every occurrence. Never run multiple numbered occurrences together in one paragraph. Group chronologically and do not count the same passage in multiple editions as separate occurrences. "
-            "Distinguish a historical dictionary's quotation evidence from direct inspection of the underlying primary text. Never invent quotations, dates, pages, authors, variant spellings, shelfmarks or URLs. If a source merely mentions a title or word without showing the passage, do not present it as a verified quotation. "
+            "DISTINGUISH EVIDENCE LEVELS: label a passage 'Primary text directly inspected' only when the actual passage is visible in the source; 'Scholarly edition inspected' when the passage is visible in an edition; 'Historical dictionary quotation' when the dictionary reproduces the dated quotation; 'Search-result citation only' when only a search result or landing page is available; otherwise 'Unverified lead'. Never call an occurrence verified merely because Google attached a URL citation to the generated answer. Put the most relevant source URL beside each individual occurrence; do not use one general bibliography link to imply support for several unrelated examples. Distinguish a historical dictionary's quotation evidence from direct inspection of the underlying primary text. Never invent quotations, dates, pages, authors, variant spellings, shelfmarks or URLs. If a source merely mentions a title or word without showing the passage, do not present it as a verified quotation. "
             "Keep unverified leads separate. Include a search coverage note listing periods, genres, variants and repositories actually searched, plus important gaps. State that web search is not an exhaustive corpus search and absence of a result does not prove historical absence. Write the report in English."
         )
     else:
@@ -306,7 +306,7 @@ def explore_historical_text(word: str, language: str = "Bengali"):
             "Search the exact modern spelling and plausible historically attested spelling variants, inflected forms and orthographic variants. Do not invent variants: explain the basis for each searched variant. Search for quotations and concordance/context passages, not only dictionary entries or general pages. "
             "Aim to return 8-15 distinct, independently traceable occurrences when the available evidence genuinely supports that many. Cover different periods and genres. If fewer than 8 can be verified, return all that can be verified and explicitly state that the evidence found is limited; never pad the list with guesses or duplicate passages. "
             "ফলাফল সহজে পড়ার জন্য Markdown বিন্যাস বাধ্যতামূলক: প্রতিটি সাহিত্য-যুগের জন্য আলাদা heading দিন; প্রতিটি ব্যবহার আলাদা subheading-এ লিখুন (যেমন ### ১. প্রাচীন বাংলা — গ্রন্থের নাম)। সংক্ষিপ্ত মূল উদ্ধৃতি আলাদা blockquote লাইনে দিন। লেখক/গ্রন্থ, তারিখ ও তারিখ নির্ধারণের ভিত্তি, সাহিত্যধারা, সংস্করণ, পৃষ্ঠা/পদ/পঙ্‌ক্তি, প্রসঙ্গগত অর্থ ও প্রমাণের ধরন আলাদা ছোট bullet-এ লিখুন। সরাসরি উৎসের URL আলাদা Source bullet-এ দিন। প্রতিটি ব্যবহারের মাঝে একটি ফাঁকা লাইন রাখুন। একাধিক নম্বরযুক্ত ব্যবহার কখনো একই paragraph-এ জুড়বেন না। কালানুক্রম বজায় রাখুন এবং একই উদ্ধৃতিকে একাধিক সংস্করণে আলাদা ব্যবহার হিসেবে গণনা করবেন না। "
-            "Never invent quotations, dates, pages, authors, spellings, manuscript shelfmarks or URLs. A dictionary headword is not a dated primary-text occurrence. Distinguish an original primary text from a modern edition, catalogue record and secondary discussion. If a source only mentions the word without showing the passage, do not present it as a quotation or verified occurrence. "
+            "প্রমাণের স্তর স্পষ্টভাবে চিহ্নিত করুন: মূল পাঠ্য সরাসরি দেখা হলে 'মূল পাঠ্য সরাসরি দেখা হয়েছে'; scholarly edition-এ উদ্ধৃতি দেখা গেলে 'সম্পাদিত পাঠে উদ্ধৃতি দেখা হয়েছে'; ঐতিহাসিক অভিধানে উদ্ধৃতি পুনর্মুদ্রিত হলে 'ঐতিহাসিক অভিধানের উদ্ধৃতি'; কেবল search result বা landing page পাওয়া গেলে 'শুধু search-result citation'; অন্যথায় 'আরও যাচাই প্রয়োজন'। Gemini উত্তরের সঙ্গে Google URL citation যুক্ত হয়েছে—শুধু এই কারণে কোনো ব্যবহারকে যাচাইকৃত বলবেন না। প্রতিটি ব্যবহারের পাশে তার নিজস্ব প্রাসঙ্গিক URL দিন; একটি সাধারণ bibliography link দিয়ে একাধিক আলাদা উদ্ধৃতির প্রমাণ দাবি করবেন না। কোনো উদ্ধৃতি, সাল, পৃষ্ঠা, লেখক, বানান, পাণ্ডুলিপির shelfmark বা URL বানাবেন না। অভিধানের headword কোনো তারিখযুক্ত মূল-পাঠ্য ব্যবহার নয়। মূল পাঠ, আধুনিক সম্পাদিত সংস্করণ, catalogue record ও secondary discussion আলাদা করুন। উৎসে শব্দটি বা গ্রন্থের নাম থাকলেও প্রকৃত উদ্ধৃতি দৃশ্যমান না হলে সেটিকে যাচাইকৃত উদ্ধৃতি বলবেন না। "
             "Keep unverified leads in a separate section. Include a search coverage note listing periods, genres, spelling variants and repository types actually searched, and identify important gaps. State that web search is not an exhaustive corpus search and no result does not prove historical absence. Write the report in Bengali."
         )
     payload = {"model": MODEL, "input": prompt, "tools": [{"type": "google_search"}],
@@ -331,12 +331,25 @@ def explore_historical_text(word: str, language: str = "Bengali"):
         for block in step.get("content", []):
             if block.get("type") != "text":
                 continue
-            output_text += block.get("text", "")
+            block_text = block.get("text", "")
+            output_text += block_text
             for annotation in block.get("annotations", []):
                 url = annotation.get("url")
                 if annotation.get("type") == "url_citation" and isinstance(url, str):
                     title = annotation.get("title")
-                    sources.append({"url": url, "title": title if isinstance(title, str) and title else urlparse(url).netloc})
+                    start_index = annotation.get("start_index")
+                    end_index = annotation.get("end_index")
+                    attributed_text = ""
+                    if isinstance(start_index, int) and isinstance(end_index, int) and 0 <= start_index <= end_index:
+                        try:
+                            attributed_text = block_text.encode("utf-8")[start_index:end_index].decode("utf-8", errors="replace").strip()
+                        except (AttributeError, UnicodeError):
+                            attributed_text = ""
+                    sources.append({
+                        "url": url,
+                        "title": title if isinstance(title, str) and title else urlparse(url).netloc,
+                        "attributed_text": attributed_text,
+                    })
     if not output_text:
         output_text = "".join(item.get("text", "") for item in result.get("outputs", []) if item.get("type") == "text") or result.get("output_text", "")
     output_text = output_text.strip()
@@ -346,7 +359,55 @@ def explore_historical_text(word: str, language: str = "Bengali"):
         data = json.loads(output_text)
     except (TypeError, json.JSONDecodeError) as exc:
         raise RuntimeError("ঐতিহাসিক অনুসন্ধানের ফলাফল পড়া যায়নি। আবার চেষ্টা করুন।") from exc
-    return data, list({item["url"]: item for item in sources}.values())
+    unique_sources = {}
+    for item in sources:
+        existing = unique_sources.setdefault(item["url"], {
+            "url": item["url"], "title": item["title"], "attributed_segments": []
+        })
+        if item.get("attributed_text") and item["attributed_text"] not in existing["attributed_segments"]:
+            existing["attributed_segments"].append(item["attributed_text"])
+    return data, list(unique_sources.values())
+
+
+def render_historical_source_audit(data: dict, sources: list, language: str = "Bengali"):
+    """Show URL-to-search-citation matches without claiming a match proves a historical claim."""
+    findings = data.get("findings") or ""
+    leads = data.get("unverified_leads") or ""
+    mentioned_urls = set(url.rstrip(".,;:!?)]}") for url in re.findall(r"https?://[^\\s<>\\]]+", findings))
+    lead_urls = set(url.rstrip(".,;:!?)]}") for url in re.findall(r"https?://[^\\s<>\\]]+", leads))
+    source_by_url = {item.get("url", "").rstrip("/"): item for item in sources if item.get("url")}
+    matched = sorted(url for url in mentioned_urls if url.rstrip("/") in source_by_url)
+    unmatched = sorted(url for url in mentioned_urls if url.rstrip("/") not in source_by_url)
+    bengali = language == "Bengali"
+    title = "উদ্ধৃতি ও search citation যাচাই" if bengali else "Quotation and search-citation check"
+    with st.container(border=True):
+        st.markdown(f"**{title}**")
+        if matched:
+            st.success(f"{len(matched)}টি URL Gemini-র Google Search citation তালিকার সঙ্গে মিলেছে।" if bengali else f"{len(matched)} URL(s) match Gemini's Google Search citation list.")
+            for url in matched:
+                item = source_by_url[url.rstrip("/")]
+                st.markdown(f"- [{item.get('title') or url}]({item['url']})")
+                for segment in item.get("attributed_segments", [])[:2]:
+                    st.caption(("Gemini উত্তরের যে অংশে citation যুক্ত: " if bengali else "Answer segment attributed to this citation: ") + segment[:420])
+        else:
+            st.warning("মূল ফলাফলে এমন কোনো URL পাওয়া যায়নি যা Google Search citation-এর সঙ্গে মেলে।" if bengali else "No URL in the findings matched a Google Search citation.")
+        if unmatched:
+            st.warning("নিচের URL-গুলি ফলাফলে উল্লেখ আছে, কিন্তু এই অনুসন্ধানের Google Search citation তালিকায় নেই:" if bengali else "These URLs appear in the findings but not in this search's Google Search citation list:")
+            for url in unmatched:
+                st.markdown(f"- {url}")
+        if lead_urls:
+            st.caption(f"আরও যাচাই প্রয়োজন এমন সূত্রে {len(lead_urls)}টি URL আছে। এগুলিকে যাচাইকৃত ব্যবহার হিসেবে গণ্য করা হয়নি।" if bengali else f"The unverified-leads section contains {len(lead_urls)} URL(s); these are not counted as verified occurrences.")
+        st.info("গুরুত্বপূর্ণ: citation match মানে Google এই URL-টিকে Gemini উত্তরের একটি অংশের সঙ্গে যুক্ত করেছে। এটি নিজে থেকে প্রমাণ করে না যে মূল পাণ্ডুলিপি/গ্রন্থে উদ্ধৃতি, তারিখ বা পৃষ্ঠা স্বাধীনভাবে যাচাই করা হয়েছে।" if bengali else "Important: a citation match means Google attached this URL to a segment of Gemini's answer. It does not independently prove that the quotation, date or page was checked in the original manuscript or book.")
+    with st.expander("অনুসন্ধানে পাওয়া সব Google Search citation" if bengali else "All Google Search citations returned"):
+        if sources:
+            for item in sources:
+                st.markdown(f"- [{item.get('title') or item['url']}]({item['url']})")
+                for segment in item.get("attributed_segments", [])[:1]:
+                    st.caption(("উত্তরের সঙ্গে যুক্ত অংশ: " if bengali else "Attributed answer segment: ") + segment[:420])
+        else:
+            st.caption("এই অনুসন্ধানে Google Search citation পাওয়া যায়নি।" if bengali else "No Google Search citations were returned.")
+
+
 st.markdown("### গবেষণার স্তর / Research mode")
 research_mode = st.radio(
     "কতটা বিস্তারিত বিশ্লেষণ চান?",
@@ -488,12 +549,7 @@ with st.expander("📜 Historical Text Explorer — ঐতিহাসিক প
         if historical_data.get("unverified_leads"):
             with st.expander("আরও যাচাই প্রয়োজন এমন সূত্র"):
                 st.markdown(historical_data["unverified_leads"])
-        with st.expander("অনুসন্ধানে পাওয়া ওয়েব-সূত্র"):
-            if historical_sources:
-                for item in historical_sources:
-                    st.markdown(f"- [{item['title']}]({item['url']})")
-            else:
-                st.caption("এই অনুসন্ধানে Google Search citation পাওয়া যায়নি।")
+        render_historical_source_audit(historical_data, historical_sources, "Bengali")
 
 with st.expander("Optional: English Word Etymology — ইংরেজি শব্দের বিশ্লেষণ"):
     st.write("ইংরেজি শব্দের অর্থ, গঠন, উৎপত্তি, PIE root এবং প্রাচীন ভাষার তুলনা জানতে চাইলে এখানে লিখুন।")
@@ -548,10 +604,5 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
             if english_historical_data.get("unverified_leads"):
                 with st.expander("Leads requiring further verification"):
                     st.markdown(english_historical_data["unverified_leads"])
-            with st.expander("Web sources returned by search"):
-                if english_historical_sources:
-                    for item in english_historical_sources:
-                        st.markdown(f"- [{item['title']}]({item['url']})")
-                else:
-                    st.caption("No Google Search citations were returned for this search.")
+            render_historical_source_audit(english_historical_data, english_historical_sources, "English")
 
