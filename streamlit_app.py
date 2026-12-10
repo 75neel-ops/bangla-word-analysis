@@ -88,7 +88,15 @@ st.markdown(
         font-family: 'Material Symbols Rounded' !important;
       }
       .stApp { background: #f7f4ee; color: #1d2e42; }
-      h1, h2, h3 { color: #182c44; }
+      .block-container { max-width: 1180px; padding-top: 2rem; padding-bottom: 4rem; }
+      h1, h2, h3 { color: #182c44; letter-spacing: 0; }
+      .stMarkdown p, .stMarkdown li { line-height: 1.85; font-size: 1.02rem; }
+      .stMarkdown li { margin-bottom: .45rem; }
+      .stMarkdown h2, .stMarkdown h3, .stMarkdown h4 { margin-top: 1.4rem; margin-bottom: .7rem; }
+      .stMarkdown blockquote { background: #f1eee7; border-left: 3px solid #c58b45; padding: .7rem 1rem; border-radius: 0 10px 10px 0; }
+      div[data-testid="stExpander"] { border-radius: 12px; border-color: #e8e2d7; }
+      div[data-testid="stForm"] { margin-top: .6rem; margin-bottom: .8rem; }
+      div[data-testid="stButton"] button, div[data-testid="stFormSubmitButton"] button { min-height: 2.8rem; border-radius: 10px; }
       .hero { text-align:center; padding: 1.2rem 0 .5rem; }
       .eyebrow { color:#8c3949; font-weight:700; letter-spacing:1px; }
       .hero h1 { font-family:'Noto Serif Bengali',serif; }
@@ -287,7 +295,7 @@ def explore_historical_text(word: str, language: str = "Bengali"):
             "Run a broad multi-angle search across Old English, Middle English, Early Modern English and Modern English where relevant. Prioritise historical dictionaries and text collections such as the Oxford English Dictionary (consult only accessible entries; do not imply subscription access), Middle English Dictionary, Dictionary of Old English resources, the Helsinki Corpus (730–1710), EEBO-TCP, Penn Parsed Corpora of Historical English, Corpus of Middle English Prose and Verse, Google Books, Internet Archive, HathiTrust catalogue, historical newspapers and academic corpora. Bichitra may be used only for relevant English translations or writings by Tagore, not as a general English corpus. Respect access and licence conditions. "
             "Search the headword, historically attested spelling variants, inflected forms and relevant compounds. Explain the basis for variants; do not invent them. Search for actual contextual quotations and concordance evidence, not just dictionary definitions. "
             "Aim for 8-15 distinct, independently traceable occurrences across periods and genres when evidence supports that many. If fewer than 8 can be verified, return all verified examples and explain the limitation; never pad with guesses or duplicate passages. "
-            "For each occurrence provide exact spelling as printed, short quotation only when visible in a reliable source, author/work, date or date range and dating basis, period/genre, edition/editor/publisher, page/line/entry if visible, direct source URL, contextual sense and evidence class (primary text, scholarly edition, historical dictionary quotation, catalogue, secondary discussion or unverified lead). Group chronologically and do not count the same passage in multiple editions as separate occurrences. "
+            "FORMAT THE FINDINGS FOR EASY READING: use a separate Markdown heading for each period; then give every occurrence its own subheading such as '### 1. Old English — Beowulf'. Put the short quotation on its own blockquote line. Put author/work, date and dating basis, genre, edition, page/line, contextual sense and evidence class in separate concise bullets. Put the direct source URL on its own Source bullet. Leave a blank line between every occurrence. Never run multiple numbered occurrences together in one paragraph. Group chronologically and do not count the same passage in multiple editions as separate occurrences. "
             "Distinguish a historical dictionary's quotation evidence from direct inspection of the underlying primary text. Never invent quotations, dates, pages, authors, variant spellings, shelfmarks or URLs. If a source merely mentions a title or word without showing the passage, do not present it as a verified quotation. "
             "Keep unverified leads separate. Include a search coverage note listing periods, genres, variants and repositories actually searched, plus important gaps. State that web search is not an exhaustive corpus search and absence of a result does not prove historical absence. Write the report in English."
         )
@@ -297,7 +305,7 @@ def explore_historical_text(word: str, language: str = "Bengali"):
             "Run a broad, multi-angle search rather than stopping after the first two examples. Search separately across: Charyapada; early and medieval Bengali poetry; Mangal-kavya; Vaishnava and Shakta literature; narrative and folk literature; prose and letters; early printed Bengali books and newspapers; historical dictionaries; scholarly editions; academic articles and digitised text repositories. For Tagore-era Bengali usage, include Bichitra (Jadavpur University) as a specialised Tagore-text collection only; never imply it covers all Bengali literature. "
             "Search the exact modern spelling and plausible historically attested spelling variants, inflected forms and orthographic variants. Do not invent variants: explain the basis for each searched variant. Search for quotations and concordance/context passages, not only dictionary entries or general pages. "
             "Aim to return 8-15 distinct, independently traceable occurrences when the available evidence genuinely supports that many. Cover different periods and genres. If fewer than 8 can be verified, return all that can be verified and explicitly state that the evidence found is limited; never pad the list with guesses or duplicate passages. "
-            "For every occurrence, list: exact original form; short quotation only when visible in the source; author/work; date or date range and the basis for dating; genre/period; edition/editor/publisher; page/verse/line/folio if visible; direct source URL; contextual meaning; and evidence class (primary text, scholarly edition, catalogue, secondary discussion, or unverified lead). Group findings chronologically and avoid counting the same passage in multiple editions as independent occurrences. "
+            "ফলাফল সহজে পড়ার জন্য Markdown বিন্যাস বাধ্যতামূলক: প্রতিটি সাহিত্য-যুগের জন্য আলাদা heading দিন; প্রতিটি ব্যবহার আলাদা subheading-এ লিখুন (যেমন ### ১. প্রাচীন বাংলা — গ্রন্থের নাম)। সংক্ষিপ্ত মূল উদ্ধৃতি আলাদা blockquote লাইনে দিন। লেখক/গ্রন্থ, তারিখ ও তারিখ নির্ধারণের ভিত্তি, সাহিত্যধারা, সংস্করণ, পৃষ্ঠা/পদ/পঙ্‌ক্তি, প্রসঙ্গগত অর্থ ও প্রমাণের ধরন আলাদা ছোট bullet-এ লিখুন। সরাসরি উৎসের URL আলাদা Source bullet-এ দিন। প্রতিটি ব্যবহারের মাঝে একটি ফাঁকা লাইন রাখুন। একাধিক নম্বরযুক্ত ব্যবহার কখনো একই paragraph-এ জুড়বেন না। কালানুক্রম বজায় রাখুন এবং একই উদ্ধৃতিকে একাধিক সংস্করণে আলাদা ব্যবহার হিসেবে গণনা করবেন না। "
             "Never invent quotations, dates, pages, authors, spellings, manuscript shelfmarks or URLs. A dictionary headword is not a dated primary-text occurrence. Distinguish an original primary text from a modern edition, catalogue record and secondary discussion. If a source only mentions the word without showing the passage, do not present it as a quotation or verified occurrence. "
             "Keep unverified leads in a separate section. Include a search coverage note listing periods, genres, spelling variants and repository types actually searched, and identify important gaps. State that web search is not an exhaustive corpus search and no result does not prove historical absence. Write the report in Bengali."
         )
@@ -467,21 +475,25 @@ with st.expander("📜 Historical Text Explorer — ঐতিহাসিক প
         st.error(st.session_state["historical_text_error"])
     if st.session_state.get("historical_text_result"):
         historical_data, historical_sources = st.session_state["historical_text_result"]
-        st.markdown("#### অনুসন্ধানের পরিধি")
-        st.markdown(historical_data.get("search_scope") or "পরিধি নির্দিষ্ট করা হয়নি।")
-        st.markdown("#### যাচাইযোগ্য পাঠ্য-উদাহরণ")
-        st.markdown(historical_data.get("findings") or "যাচাইযোগ্য উদ্ধৃতি পাওয়া যায়নি।")
-        if historical_data.get("no_result_note"): st.info(historical_data["no_result_note"])
+        st.markdown("### অনুসন্ধানের ফলাফল")
+        with st.container(border=True):
+            st.markdown("#### যাচাইযোগ্য পাঠ্য-উদাহরণ")
+            st.markdown(historical_data.get("findings") or "যাচাইযোগ্য উদ্ধৃতি পাওয়া যায়নি।")
+        with st.expander("অনুসন্ধানের পরিধি ও সীমাবদ্ধতা"):
+            st.markdown(historical_data.get("search_scope") or "পরিধি নির্দিষ্ট করা হয়নি।")
+            if historical_data.get("limitations"):
+                st.markdown(historical_data["limitations"])
+        if historical_data.get("no_result_note"):
+            st.info(historical_data["no_result_note"])
         if historical_data.get("unverified_leads"):
-            st.markdown("#### আরও যাচাই প্রয়োজন এমন সূত্র")
-            st.markdown(historical_data["unverified_leads"])
-        if historical_data.get("limitations"):
-            st.markdown("#### সীমাবদ্ধতা")
-            st.markdown(historical_data["limitations"])
-        st.markdown("#### অনুসন্ধানে পাওয়া ওয়েব-সূত্র")
-        if historical_sources:
-            for item in historical_sources: st.markdown(f"- [{item['title']}]({item['url']})")
-        else: st.caption("এই অনুসন্ধানে Google Search citation পাওয়া যায়নি।")
+            with st.expander("আরও যাচাই প্রয়োজন এমন সূত্র"):
+                st.markdown(historical_data["unverified_leads"])
+        with st.expander("অনুসন্ধানে পাওয়া ওয়েব-সূত্র"):
+            if historical_sources:
+                for item in historical_sources:
+                    st.markdown(f"- [{item['title']}]({item['url']})")
+            else:
+                st.caption("এই অনুসন্ধানে Google Search citation পাওয়া যায়নি।")
 
 with st.expander("Optional: English Word Etymology — ইংরেজি শব্দের বিশ্লেষণ"):
     st.write("ইংরেজি শব্দের অর্থ, গঠন, উৎপত্তি, PIE root এবং প্রাচীন ভাষার তুলনা জানতে চাইলে এখানে লিখুন।")
@@ -523,22 +535,23 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
             st.error(st.session_state["english_historical_text_error"])
         if st.session_state.get("english_historical_text_result"):
             english_historical_data, english_historical_sources = st.session_state["english_historical_text_result"]
-            st.markdown("#### Search coverage")
-            st.markdown(english_historical_data.get("search_scope") or "Search coverage was not specified.")
-            st.markdown("#### Verifiable historical occurrences")
-            st.markdown(english_historical_data.get("findings") or "No verifiable occurrence was returned.")
+            st.markdown("### Search results")
+            with st.container(border=True):
+                st.markdown("#### Verifiable historical occurrences")
+                st.markdown(english_historical_data.get("findings") or "No verifiable occurrence was returned.")
+            with st.expander("Search coverage and limitations"):
+                st.markdown(english_historical_data.get("search_scope") or "Search coverage was not specified.")
+                if english_historical_data.get("limitations"):
+                    st.markdown(english_historical_data["limitations"])
             if english_historical_data.get("no_result_note"):
                 st.info(english_historical_data["no_result_note"])
             if english_historical_data.get("unverified_leads"):
-                st.markdown("#### Leads requiring further verification")
-                st.markdown(english_historical_data["unverified_leads"])
-            if english_historical_data.get("limitations"):
-                st.markdown("#### Limitations")
-                st.markdown(english_historical_data["limitations"])
-            st.markdown("#### Web sources returned by search")
-            if english_historical_sources:
-                for item in english_historical_sources:
-                    st.markdown(f"- [{item['title']}]({item['url']})")
-            else:
-                st.caption("No Google Search citations were returned for this search.")
+                with st.expander("Leads requiring further verification"):
+                    st.markdown(english_historical_data["unverified_leads"])
+            with st.expander("Web sources returned by search"):
+                if english_historical_sources:
+                    for item in english_historical_sources:
+                        st.markdown(f"- [{item['title']}]({item['url']})")
+                else:
+                    st.caption("No Google Search citations were returned for this search.")
 
