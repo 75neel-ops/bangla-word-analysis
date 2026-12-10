@@ -177,8 +177,8 @@ def render_research_library():
                 mime="application/json", key="research_library_backup",
             )
             labels = [
-                f"{item.get('word','Word')} · {item.get('language','')} · {item.get('kind','Research')} · {item.get('saved_at','')[:16]}"
-                for item in library
+                f"{item.get('word','Word')} · {item.get('language','')} · {item.get('kind','Research')} · {item.get('saved_at','')[:16]} · #{index + 1}"
+                for index, item in enumerate(library)
             ]
             selected_label = st.selectbox("সংরক্ষিত প্রতিবেদন বেছে নিন", labels, key="research_library_select")
             selected_index = labels.index(selected_label)
@@ -187,14 +187,14 @@ def render_research_library():
             st.caption(f"{selected.get('language','')} · {selected.get('mode','')} · সংরক্ষিত: {selected.get('saved_at','')}")
             for heading, content in selected.get("sections", []):
                 if content:
-                    with st.expander(heading):
-                        st.markdown(content)
+                    st.markdown(f"#### {heading}")
+                    st.markdown(content)
             if selected.get("sources"):
-                with st.expander("তথ্যসূত্র / Sources"):
-                    for source in selected["sources"]:
-                        url = source.get("url", "")
-                        if urlparse(url).scheme in ("http", "https"):
-                            st.markdown(f"- [{source.get('title') or url}]({url})")
+                st.markdown("#### তথ্যসূত্র / Sources")
+                for source in selected["sources"]:
+                    url = source.get("url", "")
+                    if urlparse(url).scheme in ("http", "https"):
+                        st.markdown(f"- [{source.get('title') or url}]({url})")
             pdf_key = "research_library_selected_pdf"
             if st.button("এই প্রতিবেদন থেকে PDF তৈরি করুন", key="research_library_make_pdf"):
                 with st.spinner("সংরক্ষিত প্রতিবেদন থেকে PDF তৈরি হচ্ছে…"):
@@ -205,13 +205,14 @@ def render_research_library():
                             selected.get("sections", []), selected.get("sources", []),
                         )
                         st.session_state["research_library_pdf_name"] = selected.get("filename", "research-report.pdf")
+                        st.session_state["research_library_pdf_id"] = selected.get("id")
                         st.session_state.pop("research_library_pdf_error", None)
                     except Exception as exc:
                         st.session_state.pop(pdf_key, None)
                         st.session_state["research_library_pdf_error"] = str(exc)
             if st.session_state.get("research_library_pdf_error"):
                 st.error(st.session_state["research_library_pdf_error"])
-            if st.session_state.get(pdf_key):
+            if st.session_state.get(pdf_key) and st.session_state.get("research_library_pdf_id") == selected.get("id"):
                 st.download_button(
                     "সংরক্ষিত PDF ডাউনলোড করুন", data=st.session_state[pdf_key],
                     file_name=st.session_state.get("research_library_pdf_name", "research-report.pdf"),
@@ -220,6 +221,7 @@ def render_research_library():
             if st.button("এই প্রতিবেদন Library থেকে মুছুন", key="research_library_delete"):
                 library.pop(selected_index)
                 st.session_state.pop(pdf_key, None)
+                st.session_state.pop("research_library_pdf_id", None)
                 st.session_state.pop("research_library_pdf_error", None)
                 st.rerun()
         else:
@@ -797,7 +799,8 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
             "sections": [[str(heading), str(content)] for heading, content in pdf_sections if content],
             "sources": [{"title": str(item.get("title", "")), "url": str(item.get("url", ""))} for item in sources],
         })
-        st.success("গবেষণাটি Research Library-তে সংরক্ষিত হয়েছে।")
+        st.toast("গবেষণাটি Research Library-তে সংরক্ষিত হয়েছে।")
+        st.rerun()
     selected_fields = [(key, label) for key, label in FIELDS if key in MODE_FIELDS[result_mode] and key not in ("evidence_panel", "reliability_note")]
     st.caption({"Quick": "Quick analysis", "Standard": "Standard research", "Deep Research": "Deep historical research"}[result_mode])
     for start in range(0, len(selected_fields), 2):
@@ -899,7 +902,8 @@ with st.expander("📜 Historical Text Explorer — ঐতিহাসিক প
                 "sections": [[str(heading), str(content)] for heading, content in historical_sections if content],
                 "sources": [{"title": str(item.get("title", "")), "url": str(item.get("url", ""))} for item in historical_sources],
             })
-            st.success("ঐতিহাসিক গবেষণাটি Research Library-তে সংরক্ষিত হয়েছে।")
+            st.toast("ঐতিহাসিক গবেষণাটি Research Library-তে সংরক্ষিত হয়েছে।")
+            st.rerun()
 
 with st.expander("Optional: English Word Etymology — ইংরেজি শব্দের বিশ্লেষণ"):
     st.write("ইংরেজি শব্দের অর্থ, গঠন, উৎপত্তি, PIE root এবং প্রাচীন ভাষার তুলনা জানতে চাইলে এখানে লিখুন।")
@@ -988,5 +992,6 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
                     "sections": [[str(heading), str(content)] for heading, content in english_historical_sections if content],
                     "sources": [{"title": str(item.get("title", "")), "url": str(item.get("url", ""))} for item in english_historical_sources],
                 })
-                st.success("Historical research saved to your Research Library.")
+                st.toast("Historical research saved to your Research Library.")
+                st.rerun()
 
