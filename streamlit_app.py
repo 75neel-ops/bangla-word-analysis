@@ -1,5 +1,8 @@
+import html
+import io
 import json
 import re
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 import requests
@@ -8,6 +11,170 @@ import streamlit.components.v1 as components
 
 MODEL = "gemini-3.8-flash"
 API_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+
+
+def _pdf_inline_markup(text: str) -> str:
+    """Convert a small safe subset of Markdown to ReportLab paragraph markup."""
+    value = html.escape(str(text), quote=False)
+    value = re.sub(
+        r"\[([^\]]+)\]\((https?://[^\s)]+)\)",
+        lambda m: f'<link href="{html.escape(m.group(2), quote=True)}" color="#355c7e">{m.group(1)}</link>',
+        value,
+    )
+    value = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", value)
+    value = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<i>\1</i>", value)
+    value = re.sub(r"`([^`]+)`", r"<font name=" + '"Courier"' + r">\1</font>", value)
+    return value
+
+
+def _pdf_markdown_flowables(text: str, styles: dict) -> list:
+    from reportlab.platypus import Paragraph, Spacer
+
+    flowables = []
+    for raw_line in str(text or "").splitlines():
+        line = raw_line.strip()
+        if not line:
+            flowables.append(Spacer(1, 5))
+        elif line.startswith("#### "):
+            flowables.append(Paragraph(_pdf_inline_markup(line[5:]), styles["h3"]))
+        elif line.startswith("### "):
+            flowables.append(Paragraph(_pdf_inline_markup(line[4:]), styles["h2"]))
+        elif line.startswith("## "):
+            flowables.append(Paragraph(_pdf_inline_markup(line[3:]), styles["h1"]))
+        elif line.startswith("# "):
+            flowables.append(Paragraph(_pdf_inline_markup(line[2:]), styles["h1"]))
+        elif line.startswith(">"):
+            flowables.append(Paragraph(_pdf_inline_markup(line.lstrip("> ")), styles["quote"]))
+        elif re.match(r"^[-*•]\s+", line):
+            flowables.append(Paragraph("• " + _pdf_inline_markup(re.sub(r"^[-*•]\s+", "", line)), styles["body"]))
+        elif re.match(r"^\d+[.)]\s+", line):
+            flowables.append(Paragraph(_pdf_inline_markup(line), styles["body"]))
+        else:
+            flowables.append(Paragraph(_pdf_inline_markup(line), styles["body"]))
+    return flowables
+
+
+def build_research_pdf(title: str, word: str, language: str, mode: str, sections: list, sources: list) -> bytes:
+    """Build a readable Bengali/English PDF from the currently displayed research result."""
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, KeepTogether
+
+    buffer = io.BytesIO()
+    font_name = "Helvetica"
+    font_stream = None
+    if language == "Bengali":
+        font_urls = [
+            "https://cdn.jsdelivr.net/gh/notofonts/notofonts.github.io/fonts/NotoSansBengali/unhinted/ttf/NotoSansBengali-Regular.ttf",
+            "https://raw.githubusercontent.com/notofonts/noto-fonts/main/hinted/ttf/NotoSansBengali/NotoSansBengali-Regular.ttf",
+        ]
+        last_error = None
+        for font_url in font_urls:
+            try:
+                font_response = requests.get(font_url, timeout=(10, 35))
+                font_response.raise_for_status()
+                if not font_response.content.startswith(b"\x00\x01\x00\x00"):
+                    raise RuntimeError("ডাউনলোড করা বাংলা font ফাইলটি সঠিক TTF নয়।")
+                font_stream = io.BytesIO(font_response.content)
+                pdfmetrics.registerFont(TTFont("NotoSansBengaliPDF", font_stream, shapable=True))
+                font_name = "NotoSansBengaliPDF"
+                break
+            except Exception as exc:
+                last_error = exc
+        if font_name == "Helvetica":
+            raise RuntimeError(
+                "বাংলা PDF font ডাউনলোড করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার PDF তৈরি করুন।"
+            ) from last_error
+
+    styles = {
+        "title": ParagraphStyle("ReportTitle", fontName=font_name, fontSize=22, leading=30, textColor=colors.HexColor("#182c44"), alignment=TA_CENTER, spaceAfter=10, shaping=1),
+        "subtitle": ParagraphStyle("ReportSubtitle", fontName=font_name, fontSize=10, leading=16, textColor=colors.HexColor("#6b7280"), alignment=TA_CENTER, spaceAfter=18, shaping=1),
+        "h1": ParagraphStyle("ReportH1", fontName=font_name, fontSize=16, leading=22, textColor=colors.HexColor("#8c3949"), spaceBefore=13, spaceAfter=7, keepWithNext=True, shaping=1),
+        "h2": ParagraphStyle("ReportH2", fontName=font_name, fontSize=13, leading=19, textColor=colors.HexColor("#182c44"), spaceBefore=10, spaceAfter=5, keepWithNext=True, shaping=1),
+        "h3": ParagraphStyle("ReportH3", fontName=font_name, fontSize=11, leading=16, textColor=colors.HexColor("#355c7e"), spaceBefore=7, spaceAfter=4, keepWithNext=True, shaping=1),
+        "body": ParagraphStyle("ReportBody", fontName=font_name, fontSize=9.5, leading=16, textColor=colors.HexColor("#263445"), spaceAfter=5, shaping=1, splitLongWords=1),
+        "quote": ParagraphStyle("ReportQuote", fontName=font_name, fontSize=10, leading=17, textColor=colors.HexColor("#5b4631"), leftIndent=14, rightIndent=10, borderColor=colors.HexColor("#d7a84b"), borderWidth=1, borderPadding=8, spaceBefore=4, spaceAfter=8, shaping=1),
+        "small": ParagraphStyle("ReportSmall", fontName=font_name, fontSize=8, leading=12, textColor=colors.HexColor("#6b7280"), spaceAfter=4, shaping=1),
+    }
+
+    def add_page_number(canvas, doc):
+        canvas.saveState()
+        canvas.setStrokeColor(colors.HexColor("#e8e2d7"))
+        canvas.line(42, 38, A4[0] - 42, 38)
+        canvas.setFont("Helvetica", 8)
+        canvas.setFillColor(colors.HexColor("#7b8188"))
+        canvas.drawString(42, 25, "বাংলা শব্দ বিশ্লেষণ" if language == "Bengali" else "Bangla Word Analysis")
+        canvas.drawRightString(A4[0] - 42, 25, f"Page {doc.page}")
+        canvas.restoreState()
+
+    story = [
+        Spacer(1, 34),
+        Paragraph(_pdf_inline_markup(title), styles["title"]),
+        Paragraph(_pdf_inline_markup(word), styles["title"]),
+        Paragraph(
+            _pdf_inline_markup(f"{language} · {mode} · Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}"),
+            styles["subtitle"],
+        ),
+    ]
+    for heading, content in sections:
+        if not content:
+            continue
+        story.append(Paragraph(_pdf_inline_markup(heading), styles["h1"]))
+        story.extend(_pdf_markdown_flowables(content, styles))
+
+    if sources:
+        story.append(Paragraph("তথ্যসূত্র ও Search citations" if language == "Bengali" else "Sources and search citations", styles["h1"]))
+        for source in sources:
+            url = source.get("url", "")
+            if urlparse(url).scheme in ("http", "https"):
+                label = source.get("title") or urlparse(url).netloc
+                story.append(Paragraph(
+                    f'• <link href="{html.escape(url, quote=True)}" color="#355c7e">{_pdf_inline_markup(label)}</link>',
+                    styles["body"],
+                ))
+    elif mode == "Quick":
+        story.append(Paragraph(
+            "এই Quick উত্তর তৈরির সময় বাহ্যিক ওয়েব অনুসন্ধান করা হয়নি।" if language == "Bengali" else "No external web search was used for this Quick response.",
+            styles["small"],
+        ))
+
+    story.append(Spacer(1, 12))
+    story.append(Paragraph(
+        "গবেষণা-নোট: Search citation-এর উপস্থিতি নিজে থেকে মূল পাঠ্য, উদ্ধৃতি বা তারিখের স্বাধীন যাচাই প্রমাণ করে না।" if language == "Bengali" else "Research note: a search citation alone does not independently verify the original text, quotation or date.",
+        styles["small"],
+    ))
+    doc = SimpleDocTemplate(
+        buffer, pagesize=A4, rightMargin=48, leftMargin=48, topMargin=52, bottomMargin=54,
+        title=f"{word} — {title}", author="Bangla Word Analysis",
+    )
+    doc.build(story, onFirstPage=add_page_number, onLaterPages=add_page_number)
+    return buffer.getvalue()
+
+
+def render_pdf_export(button_label: str, pdf_key: str, filename: str, title: str, word: str, language: str, mode: str, sections: list, sources: list):
+    if st.button(button_label, key=f"{pdf_key}_make", type="secondary"):
+        with st.spinner("PDF report তৈরি হচ্ছে…"):
+            try:
+                st.session_state[pdf_key] = build_research_pdf(title, word, language, mode, sections, sources)
+                st.session_state[pdf_key + "_filename"] = filename
+                st.session_state.pop(pdf_key + "_error", None)
+            except Exception as exc:
+                st.session_state.pop(pdf_key, None)
+                st.session_state[pdf_key + "_error"] = str(exc)
+    if st.session_state.get(pdf_key + "_error"):
+        st.error(st.session_state[pdf_key + "_error"])
+    if st.session_state.get(pdf_key):
+        st.download_button(
+            "PDF ডাউনলোড করুন" if language == "Bengali" else "Download PDF",
+            data=st.session_state[pdf_key],
+            file_name=st.session_state.get(pdf_key + "_filename", filename),
+            mime="application/pdf",
+            key=f"{pdf_key}_download",
+        )
 
 FIELDS = [
     ("letter_analysis", "বর্ণ বিশ্লেষণ"),
@@ -494,6 +661,20 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
                 with st.expander("অন্যান্য অনুসন্ধান-সূত্র (নির্দিষ্ট দাবির সঙ্গে মেলানো হয়নি)"):
                     for item in unassigned:
                         st.markdown(f"- [{item['title']}]({item['url']})")
+    pdf_sections = [(label if language == "Bengali" else {
+        "synonyms": "Synonyms", "antonyms": "Antonyms", "historical_semantics": "Historical Semantics",
+        "textual_evidence": "Textual Evidence & Quotations", "bibliography": "Bibliography",
+        "phonology_orthography": "Phonology, IPA & Spelling History", "dialectology_register": "Dialects & Register",
+        "grammar_morphology": "Grammar & Morphology", "collocations_idioms": "Collocations, Idioms & Proverbs",
+    }.get(key, label), data.get(key, "")) for key, label in FIELDS if key in MODE_FIELDS[result_mode]]
+    pdf_sections.insert(0, ("গবেষণার নির্ভরযোগ্যতা ও প্রমাণ" if language == "Bengali" else "Research Reliability & Evidence", data.get("evidence_panel") or data.get("reliability_note", "")))
+    safe_word = re.sub(r"[^\\w-]+", "-", str(data.get("word") or "word")).strip("-") or "word"
+    render_pdf_export(
+        "গবেষণা প্রতিবেদন PDF তৈরি করুন" if language == "Bengali" else "Create research report PDF",
+        f"{result_key}_pdf", f"{safe_word}-word-analysis.pdf",
+        "শব্দ গবেষণা প্রতিবেদন" if language == "Bengali" else "Word Research Report",
+        data.get("word") or "Word", language, result_mode, pdf_sections, sources,
+    )
     selected_fields = [(key, label) for key, label in FIELDS if key in MODE_FIELDS[result_mode] and key not in ("evidence_panel", "reliability_note")]
     st.caption({"Quick": "Quick analysis", "Standard": "Standard research", "Deep Research": "Deep historical research"}[result_mode])
     for start in range(0, len(selected_fields), 2):
@@ -570,6 +751,19 @@ with st.expander("📜 Historical Text Explorer — ঐতিহাসিক প
             with st.expander("আরও যাচাই প্রয়োজন এমন সূত্র"):
                 st.markdown(historical_data["unverified_leads"])
         render_historical_source_audit(historical_data, historical_sources, "Bengali")
+        historical_sections = [
+            ("ঐতিহাসিক Timeline", historical_data.get("timeline", "")),
+            ("যাচাইযোগ্য পাঠ্য-উদাহরণ", historical_data.get("findings", "")),
+            ("অনুসন্ধানের পরিধি", historical_data.get("search_scope", "")),
+            ("আরও যাচাই প্রয়োজন এমন সূত্র", historical_data.get("unverified_leads", "")),
+            ("সীমাবদ্ধতা", historical_data.get("limitations", "")),
+        ]
+        render_pdf_export(
+            "ঐতিহাসিক গবেষণা PDF তৈরি করুন", "historical_text_pdf",
+            f"{re.sub(r'[^\\w-]+', '-', historical_word.strip()).strip('-') or 'word'}-historical-research.pdf",
+            "ঐতিহাসিক শব্দ গবেষণা প্রতিবেদন", historical_word.strip(), "Bengali", "Deep Research",
+            historical_sections, historical_sources,
+        )
 
 with st.expander("Optional: English Word Etymology — ইংরেজি শব্দের বিশ্লেষণ"):
     st.write("ইংরেজি শব্দের অর্থ, গঠন, উৎপত্তি, PIE root এবং প্রাচীন ভাষার তুলনা জানতে চাইলে এখানে লিখুন।")
@@ -630,4 +824,17 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
                 with st.expander("Leads requiring further verification"):
                     st.markdown(english_historical_data["unverified_leads"])
             render_historical_source_audit(english_historical_data, english_historical_sources, "English")
+            english_historical_sections = [
+                ("Historical timeline", english_historical_data.get("timeline", "")),
+                ("Verifiable historical occurrences", english_historical_data.get("findings", "")),
+                ("Search coverage", english_historical_data.get("search_scope", "")),
+                ("Leads requiring further verification", english_historical_data.get("unverified_leads", "")),
+                ("Limitations", english_historical_data.get("limitations", "")),
+            ]
+            render_pdf_export(
+                "Create historical research PDF", "english_historical_text_pdf",
+                f"{re.sub(r'[^\\w-]+', '-', english_historical_word.strip()).strip('-') or 'word'}-historical-research.pdf",
+                "Historical Word Research Report", english_historical_word.strip(), "English", "Deep Research",
+                english_historical_sections, english_historical_sources,
+            )
 
