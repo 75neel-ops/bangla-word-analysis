@@ -270,46 +270,6 @@ def render_corpus_sources(language: str):
         st.caption("বিচিত্রা রবীন্দ্র-রচনাকেন্দ্রিক সংগ্রহ। এটি সরাসরি এই অ্যাপের মধ্যে অনুসন্ধান করা হচ্ছে না; লিঙ্ক খুলে আলাদা করে যাচাই করুন।")
 
 
-def search_shangkhachil(word: str, limit: int = 15):
-    """Retrieve verbatim Bengali passages from Shangkhachil's open public-domain corpus search."""
-    try:
-        response = requests.get(
-            "https://shangkhachil.com/v1/search",
-            params={"q": word, "limit": max(1, min(int(limit), 20))},
-            headers={"Accept": "application/json", "User-Agent": "BanglaWordAnalysis/1.0"},
-            timeout=25,
-        )
-    except requests.RequestException as exc:
-        raise RuntimeError("শঙ্খচিল corpus-এ সংযোগ করা যায়নি। কিছুক্ষণ পরে আবার চেষ্টা করুন।") from exc
-    try:
-        payload = response.json()
-    except ValueError as exc:
-        raise RuntimeError("শঙ্খচিল থেকে বৈধ JSON উত্তর পাওয়া যায়নি।") from exc
-    if not response.ok:
-        raise RuntimeError(f"শঙ্খচিল corpus search ব্যর্থ হয়েছে (HTTP {response.status_code})।")
-    hits = payload.get("hits", [])
-    if not isinstance(hits, list):
-        raise RuntimeError("শঙ্খচিলের উত্তর প্রত্যাশিত বিন্যাসে নেই।")
-    return {
-        "query": payload.get("q", word),
-        "country": payload.get("country"),
-        "count": payload.get("count", len(hits)),
-        "hits": [
-            {
-                "passage_id": hit.get("passage_id"),
-                "work_id": hit.get("work_id"),
-                "section_index": hit.get("section_index"),
-                "offsets": hit.get("offsets"),
-                "kind": hit.get("kind"),
-                "text": hit.get("text"),
-                "score": hit.get("score"),
-            }
-            for hit in hits if isinstance(hit, dict) and isinstance(hit.get("text"), str)
-        ],
-        "corpus_version": payload.get("corpus_version"),
-    }
-
-
 def explore_historical_text(word: str, language: str = "Bengali"):
     """Search digitised historical texts; this is not an exhaustive corpus search."""
     try:
@@ -489,44 +449,6 @@ render_analysis("word_analysis", "বাংলা শব্দ বিশ্ল�
 with st.expander("📜 Historical Text Explorer — ঐতিহাসিক পাঠ্য অনুসন্ধান", expanded=False):
     st.write("বিভিন্ন যুগ, সাহিত্যধারা, বানানরূপ ও ডিজিটাইজড ঐতিহাসিক সংগ্রহে বিস্তৃত অনুসন্ধান করুন। পর্যাপ্ত প্রমাণ থাকলে ৮–১৫টি পৃথক ব্যবহার দেখাবে; কম পাওয়া গেলে জোর করে সংখ্যা পূরণ করবে না। এটি ওয়েব-ভিত্তিক অনুসন্ধান, সম্পূর্ণ corpus search নয়।")
     render_corpus_sources("Bengali")
-    st.markdown("#### সরাসরি বাংলা corpus অনুসন্ধান — শঙ্খচিল")
-    st.caption("এটি Gemini-র ওয়েব অনুসন্ধান নয়। শঙ্খচিলের উন্মুক্ত corpus API থেকে সরাসরি passage ফেরত আনে; API-তে প্রকাশিত country অনুযায়ী ফলাফল সীমাবদ্ধ হতে পারে।")
-    with st.form("shangkhachil-corpus-search-form", clear_on_submit=False):
-        corpus_word = st.text_input("Corpus-এ যে বাংলা শব্দটি খুঁজবেন", placeholder="যেমন: নদী", max_chars=80)
-        corpus_limit = st.slider("সর্বোচ্চ passage", min_value=1, max_value=20, value=15)
-        corpus_submit = st.form_submit_button("সরাসরি corpus খুঁজুন", use_container_width=True)
-    if corpus_submit:
-        if not corpus_word.strip():
-            st.warning("একটি বাংলা শব্দ লিখুন।")
-        else:
-            with st.spinner("শঙ্খচিলের মূল পাঠ্য-সংগ্রহে খোঁজা হচ্ছে…"):
-                try:
-                    st.session_state["shangkhachil_result"] = search_shangkhachil(corpus_word.strip(), corpus_limit)
-                    st.session_state.pop("shangkhachil_error", None)
-                except RuntimeError as exc:
-                    st.session_state.pop("shangkhachil_result", None)
-                    st.session_state["shangkhachil_error"] = str(exc)
-    if st.session_state.get("shangkhachil_error"):
-        st.error(st.session_state["shangkhachil_error"])
-    if st.session_state.get("shangkhachil_result"):
-        corpus_result = st.session_state["shangkhachil_result"]
-        st.caption(f"API country: {corpus_result.get('country') or 'not reported'} · Returned passages: {corpus_result.get('count', 0)}")
-        if corpus_result.get("country") and corpus_result["country"] != "IN":
-            st.warning("এই অনুসন্ধানটি Streamlit Community Cloud সার্ভার থেকে পাঠানো হয়েছে; Community Cloud বর্তমানে যুক্তরাষ্ট্রে host করা হয়। তাই API country US দেখাচ্ছে—এটি আপনার অবস্থান নয়। এই ফলাফলকে ভারতের copyright availability বা ভারত-নির্দিষ্ট corpus coverage-এর প্রমাণ হিসেবে ব্যবহার করবেন না।")
-            st.markdown("[ভারত থেকে সরাসরি browser-based API playground-এ পরীক্ষা করুন](https://shangkhachil.com/api-docs/) — ওই পৃষ্ঠার Playground আপনার browser থেকে request পাঠায়, তাই সেখানে আপনার browser-এর country ব্যবহৃত হবে।")
-        if corpus_result.get("corpus_version"):
-            st.caption(f"Corpus release: {corpus_result['corpus_version']}")
-        if corpus_result.get("hits"):
-            for hit_index, hit in enumerate(corpus_result["hits"], start=1):
-                with st.expander(f"Passage {hit_index} · {hit.get('kind') or 'text'} · score {hit.get('score', '—')}"):
-                    st.markdown(hit["text"])
-                    st.caption(f"Work ID: {hit.get('work_id') or 'not supplied'} · Section: {hit.get('section_index', 'not supplied')} · Passage ID: {hit.get('passage_id') or 'not supplied'}")
-                    if hit.get("offsets"):
-                        st.caption(f"Canonical text offsets: {hit['offsets']} (character offsets; exact source passage)")
-        else:
-            st.info("এই query-তে corpus কোনো passage ফেরত দেয়নি। এটি শব্দটির ঐতিহাসিক অনুপস্থিতির প্রমাণ নয়।")
-        st.markdown("[শঙ্খচিল API documentation](https://shangkhachil.com/api-docs/)")
-
     with st.form("historical-text-explorer-form", clear_on_submit=False):
         historical_word = st.text_input("যে বাংলা শব্দের প্রাচীন ব্যবহার খুঁজবেন", placeholder="যেমন: আলো", max_chars=80)
         historical_submit = st.form_submit_button("ঐতিহাসিক পাঠ্য খুঁজুন", type="primary", use_container_width=True)
