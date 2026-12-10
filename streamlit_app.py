@@ -249,6 +249,62 @@ def analyze(word: str, language: str = "Bengali", mode: str = "Standard"):
     unique_sources = {source["url"]: source for source in sources}
     return data, list(unique_sources.values()), mode
 
+def explore_historical_text(word: str, language: str = "Bengali"):
+    """Search digitised historical texts; this is not an exhaustive corpus search."""
+    try:
+        api_key = st.secrets["GEMINI_API_KEY"]
+    except Exception as exc:
+        raise RuntimeError("Streamlit Secrets-এ GEMINI_API_KEY যোগ করতে হবে।") from exc
+    schema = {"type": "object", "properties": {
+        "search_scope": {"type": "string"}, "findings": {"type": "string"},
+        "unverified_leads": {"type": "string"}, "no_result_note": {"type": "string"},
+        "limitations": {"type": "string"}},
+        "required": ["search_scope", "findings", "unverified_leads", "no_result_note", "limitations"]}
+    prompt = (
+        f'Search for exact {language} word "{word}" in digitised historical texts. '
+        "For Bengali, prioritise Charyapada editions, medieval Bengali literature, Mangal-kavya, Vaishnava texts, early printed books, historical dictionaries and academic digital text collections. "
+        "Return concise Bengali Markdown in JSON string fields. List each occurrence separately with exact original form, short quotation only if visible in a reliable digitised source, author/work, date and basis, edition/editor/publisher, page/verse/line/folio if visible, source URL, context and evidence status. "
+        "Never invent quotations, dates, pages, authors, spellings or URLs. A dictionary headword is not a dated primary-text occurrence. Distinguish primary text, scholarly edition, catalogue and secondary discussion. "
+        "If no verifiable passage is found, say so. Keep unverified leads separate. State that web search is not exhaustive and no result does not prove historical absence."
+    )
+    payload = {"model": MODEL, "input": prompt, "tools": [{"type": "google_search"}],
+        "generation_config": {"thinking_level": "low"},
+        "response_format": {"type": "text", "mime_type": "application/json", "schema": schema}}
+    try:
+        response = requests.post(API_URL, headers={"Content-Type": "application/json", "x-goog-api-key": api_key}, json=payload, timeout=120)
+    except requests.RequestException as exc:
+        raise RuntimeError("ঐতিহাসিক পাঠ্য অনুসন্ধানে Google API-তে সংযোগ করা যায়নি।") from exc
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise RuntimeError("ঐতিহাসিক অনুসন্ধান থেকে সঠিক উত্তর পাওয়া যায়নি।") from exc
+    if not response.ok:
+        error = result.get("error", {})
+        message = error.get("message") if isinstance(error, dict) else str(error)
+        raise RuntimeError(message or f"Historical text search failed ({response.status_code})")
+    output_text, sources = "", []
+    for step in result.get("steps", []):
+        if step.get("type") != "model_output":
+            continue
+        for block in step.get("content", []):
+            if block.get("type") != "text":
+                continue
+            output_text += block.get("text", "")
+            for annotation in block.get("annotations", []):
+                url = annotation.get("url")
+                if annotation.get("type") == "url_citation" and isinstance(url, str):
+                    title = annotation.get("title")
+                    sources.append({"url": url, "title": title if isinstance(title, str) and title else urlparse(url).netloc})
+    if not output_text:
+        output_text = "".join(item.get("text", "") for item in result.get("outputs", []) if item.get("type") == "text") or result.get("output_text", "")
+    output_text = output_text.strip()
+    if output_text.startswith("```"):
+        output_text = output_text.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+    try:
+        data = json.loads(output_text)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("ঐতিহাসিক অনুসন্ধানের ফলাফল পড়া যায়নি। আবার চেষ্টা করুন।") from exc
+    return data, list({item["url"]: item for item in sources}.values())
 st.markdown("### গবেষণার স্তর / Research mode")
 research_mode = st.radio(
     "কতটা বিস্তারিত বিশ্লেষণ চান?",
@@ -355,6 +411,42 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
             st.caption("এই অনুরোধে Google Search citation দেয়নি। ব্যুৎপত্তি-সংক্রান্ত দাবিগুলো যাচাই করে নিন।")
 
 render_analysis("word_analysis", "বাংলা শব্দ বিশ্লেষণ")
+
+with st.expander("📜 Historical Text Explorer — ঐতিহাসিক পাঠ্য অনুসন্ধান", expanded=False):
+    st.write("বাংলা শব্দটি ডিজিটাইজড পুরোনো সাহিত্য, পুঁথি, ঐতিহাসিক অভিধান ও গবেষণা-সংগ্রহে খুঁজুন। এটি ওয়েব-ভিত্তিক অনুসন্ধান; সম্পূর্ণ corpus search নয়।")
+    with st.form("historical-text-explorer-form", clear_on_submit=False):
+        historical_word = st.text_input("যে বাংলা শব্দের প্রাচীন ব্যবহার খুঁজবেন", placeholder="যেমন: আলো", max_chars=80)
+        historical_submit = st.form_submit_button("ঐতিহাসিক পাঠ্য খুঁজুন", type="primary", use_container_width=True)
+    if historical_submit:
+        if not historical_word.strip():
+            st.warning("একটি বাংলা শব্দ লিখুন।")
+        else:
+            with st.spinner("ডিজিটাইজড ঐতিহাসিক পাঠ্য ও গবেষণা-সূত্র খোঁজা হচ্ছে…"):
+                try:
+                    st.session_state["historical_text_result"] = explore_historical_text(historical_word.strip(), "Bengali")
+                    st.session_state.pop("historical_text_error", None)
+                except RuntimeError as exc:
+                    st.session_state.pop("historical_text_result", None)
+                    st.session_state["historical_text_error"] = str(exc)
+    if st.session_state.get("historical_text_error"):
+        st.error(st.session_state["historical_text_error"])
+    if st.session_state.get("historical_text_result"):
+        historical_data, historical_sources = st.session_state["historical_text_result"]
+        st.markdown("#### অনুসন্ধানের পরিধি")
+        st.markdown(historical_data.get("search_scope") or "পরিধি নির্দিষ্ট করা হয়নি।")
+        st.markdown("#### যাচাইযোগ্য পাঠ্য-উদাহরণ")
+        st.markdown(historical_data.get("findings") or "যাচাইযোগ্য উদ্ধৃতি পাওয়া যায়নি।")
+        if historical_data.get("no_result_note"): st.info(historical_data["no_result_note"])
+        if historical_data.get("unverified_leads"):
+            st.markdown("#### আরও যাচাই প্রয়োজন এমন সূত্র")
+            st.markdown(historical_data["unverified_leads"])
+        if historical_data.get("limitations"):
+            st.markdown("#### সীমাবদ্ধতা")
+            st.markdown(historical_data["limitations"])
+        st.markdown("#### অনুসন্ধানে পাওয়া ওয়েব-সূত্র")
+        if historical_sources:
+            for item in historical_sources: st.markdown(f"- [{item['title']}]({item['url']})")
+        else: st.caption("এই অনুসন্ধানে Google Search citation পাওয়া যায়নি।")
 
 with st.expander("Optional: English Word Etymology — ইংরেজি শব্দের বিশ্লেষণ"):
     st.write("ইংরেজি শব্দের অর্থ, গঠন, উৎপত্তি, PIE root এবং প্রাচীন ভাষার তুলনা জানতে চাইলে এখানে লিখুন।")
