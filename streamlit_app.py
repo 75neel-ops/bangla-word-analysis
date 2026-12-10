@@ -314,9 +314,23 @@ def explore_historical_text(word: str, language: str = "Bengali"):
         "generation_config": {"thinking_level": "medium"},
         "response_format": {"type": "text", "mime_type": "application/json", "schema": schema}}
     try:
-        response = requests.post(API_URL, headers={"Content-Type": "application/json", "x-goog-api-key": api_key}, json=payload, timeout=180)
+        response = requests.post(API_URL, headers={"Content-Type": "application/json", "x-goog-api-key": api_key}, json=payload, timeout=(20, 240))
+    except requests.Timeout as exc:
+        raise RuntimeError(
+            "Google API উত্তর দিতে বেশি সময় নিয়েছে (৪ মিনিটের মধ্যে সাড়া পাওয়া যায়নি)। "
+            "এটি network timeout; একটু পরে আবার চেষ্টা করুন।"
+        ) from exc
+    except requests.ConnectionError as exc:
+        detail = str(exc).splitlines()[0][:240] if str(exc) else "অজানা network connection error"
+        raise RuntimeError(
+            f"Google API-র সঙ্গে network connection তৈরি করা যায়নি ({type(exc).__name__}: {detail})। "
+            "এটি API key প্রকাশ না করেই সংযোগ-সমস্যার বিস্তারিত দেখাচ্ছে। একটু পরে আবার চেষ্টা করুন।"
+        ) from exc
     except requests.RequestException as exc:
-        raise RuntimeError("ঐতিহাসিক পাঠ্য অনুসন্ধানে Google API-তে সংযোগ করা যায়নি।") from exc
+        raise RuntimeError(
+            f"ঐতিহাসিক অনুসন্ধানের request ব্যর্থ হয়েছে ({type(exc).__name__}: {str(exc)[:240]})। "
+            "একটু পরে আবার চেষ্টা করুন।"
+        ) from exc
     try:
         result = response.json()
     except ValueError as exc:
