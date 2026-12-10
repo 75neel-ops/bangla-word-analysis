@@ -373,8 +373,8 @@ def render_historical_source_audit(data: dict, sources: list, language: str = "B
     """Show URL-to-search-citation matches without claiming a match proves a historical claim."""
     findings = data.get("findings") or ""
     leads = data.get("unverified_leads") or ""
-    mentioned_urls = set(url.rstrip(".,;:!?)]}") for url in re.findall(r"https?://[^\\s<>\\]]+", findings))
-    lead_urls = set(url.rstrip(".,;:!?)]}") for url in re.findall(r"https?://[^\\s<>\\]]+", leads))
+    mentioned_urls = set(url.rstrip(".,;:!?)]}") for url in re.findall(r"https?://\\S+", findings))
+    lead_urls = set(url.rstrip(".,;:!?)]}") for url in re.findall(r"https?://\\S+", leads))
     source_by_url = {item.get("url", "").rstrip("/"): item for item in sources if item.get("url")}
     matched = sorted(url for url in mentioned_urls if url.rstrip("/") in source_by_url)
     unmatched = sorted(url for url in mentioned_urls if url.rstrip("/") not in source_by_url)
