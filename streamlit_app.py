@@ -140,8 +140,8 @@ def build_prompt(word: str, language: str = "Bengali", mode: str = "Standard") -
     }[mode]
     evidence_instruction = {
         "Quick": "evidence_panel-এ ২-৩টি ছোট bullet দিন: এটি ওয়েব-যাচাইবিহীন প্রাথমিক উত্তর; কোন অংশ সাধারণ ভাষাজ্ঞানভিত্তিক; কী অনিশ্চিত বা যাচাই হয়নি। কোনো উৎস বা citation consulted হয়েছে বলে দাবি করবেন না।",
-        "Standard": "evidence_panel-এ Markdown bullet আকারে প্রতিটি প্রধান দাবির জন্য আলাদা লাইন দিন: দাবি; confidence (Established/Probable/Debated/Unverified); সমর্থনকারী উৎসের সংক্ষিপ্ত নাম ও URL/entry। একটি উৎস দিয়ে যে দাবি সমর্থিত নয়, সেটিকে Established বলবেন না। মূল বানান/transliteration উৎসে যেমন আছে তেমনই লিখুন; অনিশ্চিত হলে তা জানান।",
-        "Deep Research": "evidence_panel-এ Markdown শিরোনাম ও bullet ব্যবহার করুন: Claim-by-claim evidence, Confidence, Contradictory evidence, Missing evidence / unresolved questions। প্রতিটি দাবির পাশে নির্দিষ্ট উৎস/URL/entry/page দিন। মূল লিপি, diacritic ও scholarly transliteration উৎস থেকে হুবহু যাচাই ছাড়া লিখবেন না; অনিশ্চিত পাঠকে [uncertain reading] বলুন। কোনো উদ্ধৃতি, সাল, পৃষ্ঠা বা proto-form বানাবেন না। শুধু বাস্তবে দেখা উৎসকেই consulted বলুন।",
+        "Standard": "evidence_panel-এ প্রতিটি প্রধান দাবির জন্য আলাদা Markdown bullet দিন: দাবি — Confidence: Established/Probable/Debated/Unverified — Source: পূর্ণ URL। URL অবশ্যই Google Search grounding citation-এ পাওয়া হুবহু URL হতে হবে; URL বানাবেন না। citation URL না থাকলে No directly matched source লিখুন। একটি সাধারণ search result-কে সব দাবির প্রমাণ বলবেন না.",
+        "Deep Research": "evidence_panel-এ Markdown শিরোনাম ও bullet ব্যবহার করুন: Claim-by-claim evidence, Confidence, Contradictory evidence, Missing evidence / unresolved questions। প্রতিটি দাবির পাশে Google Search grounding citation-এ পাওয়া হুবহু পূর্ণ URL দিন; URL না থাকলে No directly matched source লিখুন। URL বা bibliography entry বানাবেন না। মূল লিপি, diacritic ও scholarly transliteration উৎস থেকে হুবহু যাচাই ছাড়া লিখবেন না; অনিশ্চিত পাঠকে [uncertain reading] বলুন। কোনো উদ্ধৃতি, সাল, পৃষ্ঠা বা proto-form বানাবেন না। শুধু বাস্তবে দেখা উৎসকেই consulted বলুন.",
     }[mode]
     mode_scope = {
         "Quick": "শুধু Quick mode-এর schema-তে থাকা ঘরগুলো সংক্ষেপে পূরণ করুন।",
@@ -300,6 +300,25 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
             st.caption("Deep Research: দাবি-ভিত্তিক প্রমাণ, বিরোধী মত ও অনিশ্চয়তার বিস্তারিত মূল্যায়ন।")
         evidence_text = data.get("evidence_panel") or data.get("reliability_note") or "প্রমাণের পর্যাপ্ত বিবরণ পাওয়া যায়নি।"
         st.markdown(evidence_text)
+        if result_mode != "Quick":
+            # Only match URLs that are both mentioned for a claim and returned by Google grounding.
+            urls_mentioned = set(re.findall(r"https?://[^\\s)\\]>]+", evidence_text))
+            source_by_url = {item["url"]: item for item in sources}
+            matched = [source_by_url[url] for url in urls_mentioned if url in source_by_url]
+            unmatched_urls = [url for url in urls_mentioned if url not in source_by_url]
+            st.markdown("**Claim-to-source links / দাবির সঙ্গে সূত্রের মিল**")
+            if matched:
+                for item in matched:
+                    st.markdown(f"- [{item['title']}]({item['url']}) — URLটি প্রমাণ-প্যানেলে উল্লেখিত এবং সার্চ citation-এ পাওয়া গেছে।")
+            else:
+                st.caption("কোনো claim-এর সঙ্গে সরাসরি মেলানো URL পাওয়া যায়নি।")
+            if unmatched_urls:
+                st.warning("প্রমাণ-প্যানেলে এমন URL আছে যা এই অনুসন্ধানের citation তালিকায় মেলেনি। এগুলো যাচাইকৃত সূত্র নয়।")
+            unassigned = [item for item in sources if item["url"] not in urls_mentioned]
+            if unassigned:
+                with st.expander("অন্যান্য অনুসন্ধান-সূত্র (নির্দিষ্ট দাবির সঙ্গে মেলানো হয়নি)"):
+                    for item in unassigned:
+                        st.markdown(f"- [{item['title']}]({item['url']})")
     selected_fields = [(key, label) for key, label in FIELDS if key in MODE_FIELDS[result_mode]]
     st.caption({"Quick": "Quick analysis", "Standard": "Standard research", "Deep Research": "Deep historical research"}[result_mode])
     for start in range(0, len(selected_fields), 2):
