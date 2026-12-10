@@ -1016,6 +1016,15 @@ def render_claim_evidence_ledger(data: dict, sources: list, language: str = "Ben
                 "title": "",
                 "domain_hint": "No URL supplied",
             })
+    gap_lines = []
+    gap_mode = False
+    for raw_line in evidence.splitlines():
+        line = raw_line.strip()
+        if re.match(r"^#{1,4}\\s*", line):
+            gap_mode = bool(re.search(r"missing evidence|unresolved|research gap|প্রমাণের ঘাটতি|অনিষ্পন্ন|যাচাই প্রয়োজন", line, re.I))
+            continue
+        if gap_mode and line:
+            gap_lines.append(line)
     heading = "দাবি-ভিত্তিক প্রমাণ তালিকা" if bengali else "Claim-by-claim evidence ledger"
     with st.expander(heading, expanded=False):
         st.caption(
@@ -1023,6 +1032,11 @@ def render_claim_evidence_ledger(data: dict, sources: list, language: str = "Ben
             if bengali else
             "This organises claims from the evidence panel. Domain labels are hints based on the URL only; they do not verify source quality, claim accuracy or quotation authenticity."
         )
+        if gap_lines:
+            st.markdown("**গবেষণার ঘাটতি / Research gaps**")
+            for gap in gap_lines:
+                clean_gap = re.sub(r"^[-*•]\\s+", "", gap)
+                st.markdown(f"- {clean_gap}")
         if not rows:
             st.info("প্রমাণ-প্যানেলে আলাদা দাবি-বুলেট পাওয়া যায়নি।" if bengali else "No separately formatted claim bullets were found in the evidence panel.")
         for index, row in enumerate(rows, 1):
