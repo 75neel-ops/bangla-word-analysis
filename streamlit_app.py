@@ -302,7 +302,7 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
         st.markdown(evidence_text)
         if result_mode != "Quick":
             # Only match URLs that are both mentioned for a claim and returned by Google grounding.
-            urls_mentioned = set(re.findall(r"https?://[^\\s)\\]>]+", evidence_text))
+            urls_mentioned = set(re.findall(r"https?://[^\s)\]>]+", evidence_text))
             source_by_url = {item["url"]: item for item in sources}
             matched = [source_by_url[url] for url in urls_mentioned if url in source_by_url]
             unmatched_urls = [url for url in urls_mentioned if url not in source_by_url]
