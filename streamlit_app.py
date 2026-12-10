@@ -1,7 +1,9 @@
 import html
 import io
+import ipaddress
 import json
 import re
+import socket
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
@@ -561,6 +563,150 @@ def analyze(word: str, language: str = "Bengali", mode: str = "Standard"):
     unique_sources = {source["url"]: source for source in sources}
     return data, list(unique_sources.values()), mode
 
+
+def compare_words(word_a: str, word_b: str, language: str = "Bengali"):
+    """Research two words side by side without assuming that resemblance proves kinship."""
+    api_key = st.secrets["GEMINI_API_KEY"]
+    bengali = language == "Bengali"
+    language_name = "বাংলা" if bengali else "English"
+    prompt = f"""Compare the {language_name} words “{word_a}” and “{word_b}” as a cautious linguistic research note.
+Use Google Search grounding. Separate attested facts from hypotheses. Do not assume that similar sound or meaning proves a shared origin. Distinguish inherited cognacy, borrowing, contact influence, semantic parallel, debated hypothesis, and no established relationship. If evidence is absent, say so. Never invent quotations, dates, pages, roots, citations, or forms. For each word, explain meaning, morphology and etymology only to the extent supported by sources. State when sources disagree or evidence is insufficient.
+Return JSON with exactly these string fields: summary, word_a_origin, word_b_origin, shared_history, differences, semantic_comparison, evidence_gaps. Write in {language_name}. Keep the comparison structured and readable."""
+    schema = {
+        "type": "object",
+        "properties": {key: {"type": "string"} for key in (
+            "summary", "word_a_origin", "word_b_origin", "shared_history",
+            "differences", "semantic_comparison", "evidence_gaps"
+        )},
+        "required": [
+            "summary", "word_a_origin", "word_b_origin", "shared_history",
+            "differences", "semantic_comparison", "evidence_gaps"
+        ],
+    }
+    response = requests.post(
+        API_URL,
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        json={
+            "model": MODEL,
+            "input": prompt,
+            "tools": [{"type": "google_search"}],
+            "generation_config": {"thinking_level": "low"},
+            "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
+        },
+        timeout=180,
+    )
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise RuntimeError("Comparison API returned an unreadable response.") from exc
+    if not response.ok:
+        error = result.get("error", {})
+        raise RuntimeError(error.get("message", f"Comparison request failed ({response.status_code})"))
+    output_text = ""
+    sources = []
+    for step in result.get("steps", []):
+        if step.get("type") != "model_output":
+            continue
+        for block in step.get("content", []):
+            if block.get("type") != "text":
+                continue
+            output_text += block.get("text", "")
+            for annotation in block.get("annotations", []):
+                url = annotation.get("url")
+                if annotation.get("type") == "url_citation" and isinstance(url, str):
+                    sources.append({"url": url, "title": annotation.get("title") or urlparse(url).netloc})
+    if not output_text:
+        output_text = result.get("output_text", "")
+    try:
+        data = json.loads(output_text.strip().removeprefix("```json").removesuffix("```").strip())
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Comparison result could not be read as structured JSON.") from exc
+    unique_sources = {item["url"]: item for item in sources}
+    return data, list(unique_sources.values())
+
+
+def render_research_notebook():
+    with st.expander("📝 Research Notebook — গবেষণা নোট", expanded=False):
+        st.write("নিজের পর্যবেক্ষণ, অনিশ্চিত প্রশ্ন, বইয়ের পৃষ্ঠা বা পরবর্তী যাচাইয়ের কাজ লিখে Research Library-তে সংরক্ষণ করুন।")
+        with st.form("research_notebook_form", clear_on_submit=False):
+            note_title = st.text_input("নোটের শিরোনাম", placeholder="যেমন: আলো শব্দের প্রাকৃত স্তর")
+            note_body = st.text_area("গবেষণা নোট", height=180, placeholder="নিজের নোট লিখুন…")
+            note_submit = st.form_submit_button("নোটটি Research Library-তে সংরক্ষণ করুন", type="primary")
+        if note_submit:
+            if not note_title.strip() or not note_body.strip():
+                st.warning("নোটের শিরোনাম ও বিষয়বস্তু—দুটিই লিখুন।")
+            else:
+                add_to_research_library({
+                    "kind": "Research Notes", "word": note_title.strip(),
+                    "title": note_title.strip(), "language": "Bengali",
+                    "mode": "Personal notes", "sections": [["গবেষণা নোট", note_body.strip()]],
+                    "sources": [],
+                })
+                st.success("নোটটি Research Library-তে সংরক্ষিত হয়েছে।")
+                st.rerun()
+
+
+def render_word_comparison():
+    with st.expander("⚖️ Compare Two Words — দুটি শব্দের তুলনামূলক গবেষণা", expanded=False):
+        st.write("দুটি শব্দের অর্থ, গঠন, ব্যুৎপত্তি ও সম্ভাব্য ঐতিহাসিক সম্পর্ক পাশাপাশি দেখুন। ধ্বনিগত মিলকে একা আত্মীয়তার প্রমাণ ধরা হবে না।")
+        with st.form("word_comparison_form", clear_on_submit=False):
+            compare_language = st.radio("শব্দের ভাষা", ["Bengali", "English"], horizontal=True, key="compare_language")
+            col_a, col_b = st.columns(2)
+            with col_a:
+                word_a = st.text_input("প্রথম শব্দ", max_chars=80, key="compare_word_a")
+            with col_b:
+                word_b = st.text_input("দ্বিতীয় শব্দ", max_chars=80, key="compare_word_b")
+            compare_submit = st.form_submit_button("দুটি শব্দ তুলনা করুন", type="primary", use_container_width=True)
+        if compare_submit:
+            if not word_a.strip() or not word_b.strip():
+                st.warning("দুটি শব্দই লিখুন।")
+            elif word_a.strip().casefold() == word_b.strip().casefold():
+                st.warning("তুলনার জন্য দুটি আলাদা শব্দ লিখুন।")
+            else:
+                with st.spinner("দুটি শব্দের ইতিহাস ও সূত্র তুলনা করা হচ্ছে…"):
+                    try:
+                        st.session_state["word_comparison_result"] = (
+                            word_a.strip(), word_b.strip(), compare_language,
+                            *compare_words(word_a.strip(), word_b.strip(), compare_language)
+                        )
+                        st.session_state.pop("word_comparison_error", None)
+                    except Exception as exc:
+                        st.session_state.pop("word_comparison_result", None)
+                        st.session_state["word_comparison_error"] = str(exc)
+        if st.session_state.get("word_comparison_error"):
+            st.error(st.session_state["word_comparison_error"])
+        saved = st.session_state.get("word_comparison_result")
+        if saved:
+            a, b, lang, data, sources = saved
+            headings = {
+                "summary": "সারাংশ" if lang == "Bengali" else "Summary",
+                "word_a_origin": f"প্রথম শব্দ: {a}" if lang == "Bengali" else f"First word: {a}",
+                "word_b_origin": f"দ্বিতীয় শব্দ: {b}" if lang == "Bengali" else f"Second word: {b}",
+                "shared_history": "সম্ভাব্য ঐতিহাসিক সম্পর্ক" if lang == "Bengali" else "Possible shared history",
+                "differences": "পার্থক্য" if lang == "Bengali" else "Differences",
+                "semantic_comparison": "অর্থগত তুলনা" if lang == "Bengali" else "Semantic comparison",
+                "evidence_gaps": "প্রমাণের ঘাটতি ও অনিষ্পন্ন প্রশ্ন" if lang == "Bengali" else "Evidence gaps and unresolved questions",
+            }
+            sections = []
+            for key, heading in headings.items():
+                value = data.get(key, "")
+                if value:
+                    sections.append((heading, value))
+                    st.markdown(f"#### {heading}")
+                    st.markdown(value)
+            if sources:
+                st.markdown("#### তথ্যসূত্র / Sources")
+                for source in sources:
+                    st.markdown(f"- [{source.get('title') or source['url']}]({source['url']})")
+            if st.button("তুলনাটি Research Library-তে সংরক্ষণ করুন", key="compare_save_library"):
+                add_to_research_library({
+                    "kind": "Word Comparison", "word": f"{a} ↔ {b}",
+                    "title": f"Word comparison: {a} and {b}", "language": lang,
+                    "mode": "Comparative research", "sections": [[str(h), str(v)] for h, v in sections],
+                    "sources": [{"title": str(x.get("title", "")), "url": str(x.get("url", ""))} for x in sources],
+                })
+                st.success("তুলনাটি Research Library-তে সংরক্ষিত হয়েছে।")
+
 def render_corpus_sources(language: str):
     """Show specialist corpus entry points and state their actual coverage."""
     if language == "English":
@@ -763,8 +909,48 @@ if submitted:
 if st.session_state.get("analysis_error"):
     st.error(st.session_state["analysis_error"])
 
+def _is_public_web_host(host: str) -> bool:
+    """Reject local, private, reserved and otherwise non-public redirect targets."""
+    try:
+        addresses = {item[4][0] for item in socket.getaddrinfo(host, None)}
+        return bool(addresses) and all(ipaddress.ip_address(value).is_global for value in addresses)
+    except (OSError, ValueError):
+        return False
+
+
+def resolve_google_grounding_url(url: str) -> str:
+    """Resolve only Google's known grounding redirect, without following arbitrary redirect chains."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or parsed.hostname != "vertexaisearch.cloud.google.com":
+        return url
+    try:
+        response = requests.get(url, allow_redirects=False, stream=True, timeout=(4, 8))
+        location = response.headers.get("Location", "")
+        response.close()
+        if not location:
+            return url
+        from urllib.parse import urljoin
+        target = urljoin(url, location)
+        target_parts = urlparse(target)
+        if target_parts.scheme not in ("http", "https") or not target_parts.hostname:
+            return url
+        if not _is_public_web_host(target_parts.hostname):
+            return url
+        return target
+    except requests.RequestException:
+        return url
+
+
+def _normalise_source_url(url: str) -> str:
+    resolved = resolve_google_grounding_url(str(url or "").strip())
+    parsed = urlparse(resolved)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return ""
+    return resolved.rstrip("/")
+
+
 def classify_source_hint(url: str) -> str:
-    """Classify a URL by visible domain pattern only; this is not a reliability verdict."""
+    """Classify the resolved URL by domain pattern only; this is not a reliability verdict."""
     host = (urlparse(url).hostname or "").lower()
     if not host:
         return "Unknown domain"
@@ -772,11 +958,11 @@ def classify_source_hint(url: str) -> str:
         return "Government domain"
     if host.endswith((".edu", ".ac.in", ".ac.uk", ".edu.bd")):
         return "Academic institution domain"
-    if host in ("doi.org", "www.doi.org") or "crossref.org" in host:
+    if host in ("doi.org", "www.doi.org") or host.endswith("crossref.org"):
         return "DOI / scholarly identifier"
-    if any(token in host for token in ("jstor.org", "academic.oup.com", "cambridge.org", "brill.com", "springer.com", "tandfonline.com", "wiley.com", "sciencedirect.com")):
+    if any(host == token or host.endswith("." + token) for token in ("jstor.org", "oup.com", "cambridge.org", "brill.com", "springer.com", "tandfonline.com", "wiley.com", "sciencedirect.com")):
         return "Academic publisher / research platform"
-    if any(token in host for token in ("archive.org", "hathitrust.org", "books.google.", "eebo")):
+    if any(host == token or host.endswith("." + token) for token in ("archive.org", "hathitrust.org", "books.google.com", "eebo.chadwyck.com", "eebo.org")):
         return "Digital archive / library platform"
     if any(token in host for token in ("blogspot.", "wordpress.com", "medium.com", "wikipedia.org")):
         return "General / community reference site"
@@ -787,7 +973,15 @@ def render_claim_evidence_ledger(data: dict, sources: list, language: str = "Ben
     """Turn evidence-panel bullets into a transparent claim-to-citation ledger."""
     bengali = language == "Bengali"
     evidence = data.get("evidence_panel") or data.get("reliability_note") or ""
-    source_by_url = {item.get("url", "").rstrip(".,;:!?)]}"): item for item in sources if item.get("url")}
+    source_by_url = {}
+    for item in sources:
+        original_url = item.get("url", "")
+        canonical_url = _normalise_source_url(original_url)
+        if canonical_url:
+            source_by_url[canonical_url] = {
+                **item, "resolved_url": canonical_url,
+                "was_redirect": canonical_url != str(original_url).rstrip("/"),
+            }
     rows = []
     for raw in evidence.splitlines():
         line = raw.strip()
@@ -801,14 +995,17 @@ def render_claim_evidence_ledger(data: dict, sources: list, language: str = "Ben
             claim = claim[:357] + "..."
         for url in urls:
             url = url.rstrip(".,;:!?)]}")
-            matched = source_by_url.get(url.rstrip("/"))
+            canonical_url = _normalise_source_url(url)
+            matched = source_by_url.get(canonical_url)
+            display_url = matched.get("resolved_url") if matched else canonical_url or url
             rows.append({
                 "claim": claim,
                 "confidence": confidence_match.group(1) if confidence_match else ("Not stated" if not bengali else "উল্লেখ নেই"),
-                "url": url,
+                "url": display_url,
                 "citation_match": bool(matched),
                 "title": matched.get("title", "") if matched else "",
-                "domain_hint": classify_source_hint(url),
+                "domain_hint": classify_source_hint(display_url),
+                "was_redirect": bool(matched and matched.get("was_redirect")),
             })
         if not urls:
             rows.append({
@@ -835,7 +1032,7 @@ def render_claim_evidence_ledger(data: dict, sources: list, language: str = "Ben
             cols[1].caption(("Citation match: " if bengali else "Citation match: ") + ("হ্যাঁ" if row["citation_match"] else "না" if bengali else "Yes" if row["citation_match"] else "No"))
             if row["url"]:
                 st.markdown(f"- [{row['title'] or row['url']}]({row['url']})")
-                st.caption(("Domain hint: " if bengali else "Domain hint: ") + row["domain_hint"])
+                st.caption(("Citation URL Google redirect থেকে resolve করা হয়েছে। " if bengali and row.get("was_redirect") else "Resolved from Google's redirect URL. " if row.get("was_redirect") else "") + ("Domain hint: " if bengali else "Domain hint: ") + row["domain_hint"])
             else:
                 st.caption("এই দাবির পাশে URL দেওয়া হয়নি।" if bengali else "No URL was supplied beside this claim.")
 
@@ -1099,3 +1296,6 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
                 st.toast("Historical research saved to your Research Library.")
                 st.rerun()
 
+
+render_word_comparison()
+render_research_notebook()
