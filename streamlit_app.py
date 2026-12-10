@@ -26,6 +26,13 @@ FIELDS = [
     ("syntax_analysis", "পদ / বাক্যে ব্যবহার"),
     ("action_based_meaning", "ক্রিয়া-ভিত্তিক শব্দার্থ"),
     ("letter_based_meaning", "বর্ণ-ভিত্তিক শব্দার্থ"),
+    ("historical_semantics", "কালানুক্রমিক অর্থের বিবর্তন / Historical Semantics"),
+    ("textual_evidence", "প্রামাণ্য উদ্ধৃতি ও পাঠ্যপ্রমাণ / Textual Evidence"),
+    ("bibliography", "তথ্যসূত্র ও গ্রন্থপঞ্জি / Bibliography"),
+    ("phonology_orthography", "ধ্বনিতত্ত্ব, IPA ও বানানের বিবর্তন / Phonology & Orthography"),
+    ("dialectology_register", "উপভাষা, আঞ্চলিক প্রয়োগ ও Register"),
+    ("grammar_morphology", "ব্যাকরণগত বৈশিষ্ট্য ও রূপতত্ত্ব / Grammar & Morphology"),
+    ("collocations_idioms", "সহাবস্থান, বাগধারা ও প্রবাদ / Collocations & Idioms"),
     ("reliability_note", "বিশ্লেষণের সীমা ও নির্ভরযোগ্যতা"),
 ]
 
@@ -115,6 +122,14 @@ def build_prompt(word: str, language: str = "Bengali") -> str:
 - ancient_language_comparison অংশে এই নির্দিষ্ট শব্দটির PIE, Ancient Egyptian এবং Sumerian-এ কোনো attested বা reconstructed সমতুল্য আছে কি না যাচাই করুন। PIE-র ক্ষেত্রে reconstructed root ও প্রকৃত gloss দিন। Ancient Egyptian-এর ক্ষেত্রে hieroglyphic/হায়ারাটিক/ডেমোটিক বানান ও scholarly transliteration কেবল বিশেষজ্ঞ সূত্রে সমর্থিত হলে দিন। Sumerian-এর ক্ষেত্রে cuneiform sign sequence, scholarly transliteration ও শব্দের অর্থ আলাদা করে দিন। সমতুল্য না থাকলে স্পষ্টভাবে “প্রমাণিত সমতুল্য পাওয়া যায়নি” বলুন।
 - PIE, Ancient Egyptian এবং Sumerian আলাদা ভাষা-ঐতিহ্য। Sumerian একটি language isolate; Egyptian Afro-Asiatic-এর শাখা; PIE একটি reconstructed ancestor। এদের লিপির চিহ্নকে “একই alphabet-এর অর্থ” বা শব্দের গোপন অর্থ হিসেবে দেখাবেন না। Hieroglyphs ও cuneiform-এ logographic/phonetic চিহ্ন থাকতে পারে; চিহ্নের ধ্বনি/শব্দমূল্য এবং সম্পূর্ণ শব্দের অর্থ গুলিয়ে ফেলবেন না। কেবল exact lexical comparison এবং প্রমাণিত ইতিহাস দিন।
 
+- historical_semantics অংশে শব্দটির অর্থের কালানুক্রমিক বিবর্তন দিন: প্রতিটি পর্যায়ে সময়/শতক বা নির্দিষ্ট তারিখ, তৎকালীন অর্থ, বর্তমান অর্থের সঙ্গে পার্থক্য এবং semantic change-এর ধরন (অর্থপ্রসারণ, অর্থসংকোচন, উন্নতি, অবনতি, রূপকায়ন, metonymy ইত্যাদি) উল্লেখ করুন। প্রতিটি পর্যায়ের দাবি সূত্রে সমর্থিত হতে হবে।
+- প্রথম লিখিত ব্যবহার/প্রথম নথিভুক্ত ব্যবহার (earliest known attestation) আলাদা করে দিন: সুনির্দিষ্ট সাল জানা থাকলে সাল, না হলে সতর্কভাবে আনুমানিক সময়/শতক; নথি/সাহিত্য/শিলালিপি/পুঁথির নাম, লেখক (জানা থাকলে), ভাষার ঐতিহাসিক স্তর, ব্যবহারের প্রেক্ষাপট এবং প্রমাণের সূত্র দিন। “প্রথম ব্যবহার” নয়, “এখন পর্যন্ত পাওয়া প্রাচীনতম নথিভুক্ত ব্যবহার” লিখুন; নতুন প্রমাণে তারিখ বদলাতে পারে।
+- textual_evidence-এ প্রাচীন, মধ্যযুগীয় ও আধুনিক—যে সময়পর্বে প্রমাণ সত্যিই পাওয়া যায়—প্রতিটি পৃথক অর্থের পক্ষে সংক্ষিপ্ত, হুবহু যাচাইকৃত উদ্ধৃতি দিন। উদ্ধৃতির মূল ভাষা/লিপি, প্রয়োজনে transliteration, সহজ অর্থ/অনুবাদ, লেখক, রচনা, রচনার আনুমানিক তারিখ এবং নির্দিষ্ট পৃষ্ঠা/অধ্যায়/শ্লোক/লাইন/নথি নম্বর দিন। মূল পাঠ যাচাই করা না গেলে উদ্ধৃতি বানাবেন না; paraphrase হলে স্পষ্টভাবে paraphrase বলুন। কপিরাইট-সুরক্ষিত আধুনিক উৎস থেকে উদ্ধৃতি সংক্ষিপ্ত রাখুন (প্রতি উৎসে সর্বোচ্চ ২৫ শব্দ)।
+- bibliography-তে ব্যবহৃত অভিধান, corpus, critical edition, শিলালিপি-সংকলন ও গবেষণাপত্রের লেখক/সম্পাদক, পূর্ণ শিরোনাম, সংস্করণ, প্রকাশক, প্রকাশ-সাল, প্রাসঙ্গিক পৃষ্ঠা/entry/URL/DOI দিন—শুধু যাচাইযোগ্য তথ্য থাকলে। পৃষ্ঠা নম্বর অনুমান করবেন না; অনলাইন সংস্করণে পৃষ্ঠা না থাকলে entry/section/line বা URL দিন। Search citation এবং পূর্ণ গ্রন্থপঞ্জি আলাদা করে চিহ্নিত করুন।
+- phonology_orthography-তে IPA-তে প্রমিত উচ্চারণ, প্রয়োজনমতো syllable stress/tone, এবং নথিভুক্ত আঞ্চলিক/ঐতিহাসিক উচ্চারণ দিন; IPA অনিশ্চিত হলে তা বলুন। প্রাচীন থেকে আধুনিক বানানের উল্লেখযোগ্য variant spelling, সময়কাল, লিপি/লেখ্যরীতি ও সূত্র তালিকাভুক্ত করুন। বাংলা শব্দে প্রাসঙ্গিক হলে সাধু/চলিত বা আঞ্চলিক উচ্চারণের পার্থক্য দিন; ইংরেজিতে British/American ও ঐতিহাসিক উচ্চারণের পার্থক্য দিন।
+- dialectology_register-এ নির্দিষ্ট অঞ্চল/উপভাষার নামসহ অর্থ বা উচ্চারণের পার্থক্য দিন; অঞ্চল নির্দিষ্ট করা না গেলে অনুমান করবেন না। শব্দটি সাধু, চলিত, কথ্য, লৌকিক, আঞ্চলিক, অপ্রচলিত/archaic, আনুষ্ঠানিক, অপভাষা বা কোনো বিশেষ শাস্ত্রের technical term কি না—প্রমাণসহ চিহ্নিত করুন।
+- grammar_morphology-তে শব্দশ্রেণি, গণনীয়/অগণনীয়তা, লিঙ্গ/বচন/কারক বা বিভক্তি, প্রত্যয়/রূপগঠন, এবং ক্রিয়া হলে প্রাসঙ্গিক কাল-পুরুষ-রূপের paradigm দিন। বাংলা ও ইংরেজির ব্যাকরণ এক নিয়মে ফেলবেন না; যে বৈশিষ্ট্য ভাষাটিতে প্রযোজ্য নয়, তা স্পষ্ট করে “প্রযোজ্য নয়” বলুন। অনিয়মিত রূপ ও ব্যতিক্রম আলাদা করুন।
+- collocations_idioms-এ স্বাভাবিক ও corpus/অভিধান-সমর্থিত collocation, fixed expression, idiom, proverb দিন; প্রতিটির অর্থ ও সংক্ষিপ্ত উদাহরণ দিন। আঞ্চলিক/পুরোনো/কম প্রচলিত হলে label দিন; কৃত্রিম শব্দ-জুটি বানাবেন না।
 - অর্থগত বিশ্লেষণে প্রচলিত অর্থ, প্রসঙ্গভেদ, রূপক অর্থ আলাদা করুন।
 - সমার্থক শব্দ (synonyms) ও বিপরীতার্থক শব্দ (antonyms): Bengali mode-এ প্রাসঙ্গিক বাংলা শব্দ দিন। English mode-এ এই দুই ঘরে কেবল ইংরেজি শব্দ/phrase লিখুন—বাংলা অনুবাদ বা বাংলা ব্যাখ্যা নয়। English synonyms/antonyms-এর সূক্ষ্ম পার্থক্য বোঝাতে হলে সংক্ষিপ্ত English gloss ব্যবহার করুন। সব শব্দকে সব প্রসঙ্গে interchangeable বলবেন না।
 - বিপরীতার্থক শব্দে কেবল প্রকৃত অর্থবৈপরীত্য থাকলে প্রচলিত antonym দিন। নির্ভরযোগ্য antonym না থাকলে Bengali mode-এ “প্রচলিত বিপরীতার্থক শব্দ নেই” এবং English mode-এ “No established antonym” লিখুন; জোর করে জোড়া বানাবেন না।
@@ -223,7 +238,17 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
         for column, (key, label) in zip(columns, FIELDS[start:start + 2]):
             with column:
                 with st.container(border=True):
-                    display_label = ({"synonyms": "Synonyms", "antonyms": "Antonyms"}.get(key, label) if language == "English" else label)
+                    english_labels = {
+                        "synonyms": "Synonyms", "antonyms": "Antonyms",
+                        "historical_semantics": "Historical Semantics",
+                        "textual_evidence": "Textual Evidence & Quotations",
+                        "bibliography": "Bibliography",
+                        "phonology_orthography": "Phonology, IPA & Spelling History",
+                        "dialectology_register": "Dialects & Register",
+                        "grammar_morphology": "Grammar & Morphology",
+                        "collocations_idioms": "Collocations, Idioms & Proverbs",
+                    }
+                    display_label = english_labels.get(key, label) if language == "English" else label
                     st.markdown(f"**{display_label}**")
                     st.write(data.get(key) or "প্রযোজ্য নয় / নির্ভরযোগ্য তথ্য পাওয়া যায়নি।")
     st.subheader("ওয়েবে ব্যবহৃত সূত্র")
