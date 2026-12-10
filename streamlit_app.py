@@ -139,9 +139,9 @@ def build_prompt(word: str, language: str = "Bengali", mode: str = "Standard") -
         "Deep Research": f"Google Search ব্যবহার করে একাধিক নির্ভরযোগ্য {source_guidance}, ঐতিহাসিক অভিধান, corpus ও গবেষণা-উৎস যাচাই করুন। প্রতিটি ঐতিহাসিক দাবির পক্ষে প্রমাণ খুঁজুন।",
     }[mode]
     evidence_instruction = {
-        "Quick": "evidence_panel-এ সংক্ষিপ্তভাবে বলুন এটি ওয়েব-যাচাইবিহীন প্রাথমিক উত্তর; কোন দাবিগুলো সাধারণ ভাষাজ্ঞানভিত্তিক, কোথায় অনিশ্চয়তা আছে, এবং কী যাচাই করা হয়নি। কোনো উৎস বা যাচাইয়ের দাবি করবেন না।",
-        "Standard": "evidence_panel-এ প্রধান দাবিগুলোর পাশে কোন অনুসন্ধানকৃত উৎস সেগুলো সমর্থন করে তা সংক্ষেপে দেখান। প্রতিষ্ঠিত, probable, debated বা unverified হিসেবে confidence চিহ্নিত করুন; উৎসে সমর্থন না থাকলে তা বলুন।",
-        "Deep Research": "evidence_panel-এ গুরুত্বপূর্ণ প্রতিটি ঐতিহাসিক/ব্যুৎপত্তিগত দাবির সঙ্গে সংশ্লিষ্ট উৎস বা উদ্ধৃতির যোগসূত্র দিন; প্রতিষ্ঠিত, probable, debated, speculative বা unverified confidence দিন; বিরোধী প্রমাণ, অনুপস্থিত উৎস, অনিশ্চিত তারিখ/পৃষ্ঠা এবং আরও যাচাই প্রয়োজন এমন দাবি আলাদা করুন। শুধু বাস্তবে পরীক্ষা করা উৎসকেই consulted বলুন।",
+        "Quick": "evidence_panel-এ ২-৩টি ছোট bullet দিন: এটি ওয়েব-যাচাইবিহীন প্রাথমিক উত্তর; কোন অংশ সাধারণ ভাষাজ্ঞানভিত্তিক; কী অনিশ্চিত বা যাচাই হয়নি। কোনো উৎস বা citation consulted হয়েছে বলে দাবি করবেন না।",
+        "Standard": "evidence_panel-এ Markdown bullet আকারে প্রতিটি প্রধান দাবির জন্য আলাদা লাইন দিন: দাবি; confidence (Established/Probable/Debated/Unverified); সমর্থনকারী উৎসের সংক্ষিপ্ত নাম ও URL/entry। একটি উৎস দিয়ে যে দাবি সমর্থিত নয়, সেটিকে Established বলবেন না। মূল বানান/transliteration উৎসে যেমন আছে তেমনই লিখুন; অনিশ্চিত হলে তা জানান।",
+        "Deep Research": "evidence_panel-এ Markdown শিরোনাম ও bullet ব্যবহার করুন: Claim-by-claim evidence, Confidence, Contradictory evidence, Missing evidence / unresolved questions। প্রতিটি দাবির পাশে নির্দিষ্ট উৎস/URL/entry/page দিন। মূল লিপি, diacritic ও scholarly transliteration উৎস থেকে হুবহু যাচাই ছাড়া লিখবেন না; অনিশ্চিত পাঠকে [uncertain reading] বলুন। কোনো উদ্ধৃতি, সাল, পৃষ্ঠা বা proto-form বানাবেন না। শুধু বাস্তবে দেখা উৎসকেই consulted বলুন।",
     }[mode]
     mode_scope = {
         "Quick": "শুধু Quick mode-এর schema-তে থাকা ঘরগুলো সংক্ষেপে পূরণ করুন।",
@@ -150,6 +150,8 @@ def build_prompt(word: str, language: str = "Bengali", mode: str = "Standard") -
     }[mode]
     return f"""“{word}” {language_name} শব্দটির একটি স্বতন্ত্র ভাষাতাত্ত্বিক বিশ্লেষণ তৈরি করুন। {research_instruction} সব ব্যাখ্যা সহজ বাংলায় লিখুন। {mode_scope} {evidence_instruction} JSON schema-র প্রতিটি ঘর পূরণ করুন।
 বিশ্লেষণের নিয়ম:
+- প্রাচীন/প্রাকৃত/সংস্কৃত লিপির রূপ বা transliteration নির্ভরযোগ্য অভিধান/edition-এ হুবহু যাচাই ছাড়া লিখবেন না। বাংলা “আলো”-র ক্ষেত্রে উৎসে সমর্থিত হলে Sanskrit आलोक (āloka) → Prakrit 𑀆𑀮𑁄𑀅 (āloa) → Bengali আলো (ālo) পথটি উদাহরণ হিসেবে উল্লেখ করা যেতে পারে; “আলোচ” বা অন্য অযাচাইকৃত রূপ লিখবেন না। এই উদাহরণ অন্য শব্দে সাধারণীকরণ করবেন না।
+- প্রত্যেক confidence label কেবল তার ঠিক আগের দাবিটির জন্য প্রযোজ্য হবে; এক label দিয়ে একাধিক ভিন্ন দাবিকে একই মাত্রায় নিশ্চিত দেখাবেন না।
 - বর্ণ বিশ্লেষণে বানানের অক্ষর, কারচিহ্ন ও যুক্তবর্ণ আলাদা করে দেখান; বানানভুল ধরে নিলে জানান।
 - প্রকৃতি/মূল শব্দ, উপসর্গ, প্রত্যয়, অনুসর্গ, শব্দগঠন এবং সন্ধি—প্রতিটি আলাদা করে বিচার করুন। কোনোটি প্রযোজ্য না হলে “প্রযোজ্য নয়” বলুন; কল্পিত উপাদান বানাবেন না।
 - উৎপত্তিগত বিশ্লেষণে উৎসভাষা বা ঐতিহাসিক পরিবর্তনের দাবির পাশে নির্ভরযোগ্য সূত্রের ভিত্তি দিন; নিশ্চিত না হলে অনিশ্চয়তা স্পষ্ট করুন।
@@ -296,7 +298,8 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
             st.caption("Standard: প্রধান দাবির পক্ষে ব্যবহৃত উৎস ও confidence দেখুন।")
         else:
             st.caption("Deep Research: দাবি-ভিত্তিক প্রমাণ, বিরোধী মত ও অনিশ্চয়তার বিস্তারিত মূল্যায়ন।")
-        st.write(data.get("evidence_panel") or data.get("reliability_note") or "প্রমাণের পর্যাপ্ত বিবরণ পাওয়া যায়নি।")
+        evidence_text = data.get("evidence_panel") or data.get("reliability_note") or "প্রমাণের পর্যাপ্ত বিবরণ পাওয়া যায়নি।"
+        st.markdown(evidence_text)
     selected_fields = [(key, label) for key, label in FIELDS if key in MODE_FIELDS[result_mode]]
     st.caption({"Quick": "Quick analysis", "Standard": "Standard research", "Deep Research": "Deep historical research"}[result_mode])
     for start in range(0, len(selected_fields), 2):
