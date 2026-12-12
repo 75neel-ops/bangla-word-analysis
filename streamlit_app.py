@@ -625,6 +625,195 @@ Return JSON with exactly these string fields: summary, word_a_origin, word_b_ori
     return data, list(unique_sources.values())
 
 
+
+EXPRESSION_CATEGORIES = {
+    "বাগধারা / Idiom": "A fixed expression whose meaning is often figurative and cannot be understood only from its individual words.",
+    "উদ্ধৃতি / বাণী — Quote / Quotation": "A quotation or famous statement attributed to a specific person or text; verify exact wording and attribution.",
+    "নীতিবাক্য — Maxim / Aphorism": "A concise statement expressing a moral, philosophical or practical truth.",
+    "আদর্শবাক্য — Motto / Slogan": "A short guiding principle, motto or slogan associated with a person, group or institution.",
+    "উপমা ও রূপক — Simile & Metaphor": "Comparisons and figurative expressions; distinguish explicit simile from metaphor.",
+    "বচন / ছড়া — Lore / Rhyme": "Traditional sayings, folk wisdom and rhyming expressions, including items such as খনার বচন.",
+}
+
+
+def research_expressions(language: str, topic: str, categories: list, mode: str):
+    """Research idioms, quotations, maxims, mottos, figures of speech and folk rhymes."""
+    api_key = st.secrets["GEMINI_API_KEY"]
+    language_name = "বাংলা" if language == "Bengali" else "English"
+    category_notes = "\n".join(f"- {name}: {EXPRESSION_CATEGORIES[name]}" for name in categories)
+    depth = (
+        "Conduct focused research using approximately 2–4 relevant, credible sources."
+        if mode == "Standard" else
+        "Conduct broader research across reputable dictionaries, quotation references, literary histories, folklore collections and scholarly sources where relevant."
+    )
+    prompt = f"""Create a careful, source-grounded reference collection in {language_name}.
+Research topic, theme or phrase: “{topic or 'Provide a representative selection across the selected categories'}”.
+Selected categories:
+{category_notes}
+
+{depth} Use Google Search grounding. Return useful, clearly separated examples for each selected category. For each item, provide the original wording in its original script, a plain-language meaning, context and a natural example of use. If the item is a quotation, give an attribution only when a reliable source supports it; distinguish verified attribution, disputed attribution and unknown authorship. For Bengali folk sayings and ছড়া, distinguish oral tradition from a traceable printed source; do not invent a source, author, date or exact wording. For English quotations and sayings, do not repeat popular misattributions as fact. Distinguish idiom, proverb, maxim, aphorism, motto, slogan, simile and metaphor accurately. Where useful, provide a genuine equivalent in the other language, but label approximate translations and cultural parallels as such—not as exact historical equivalents. Do not fabricate examples to fill a quota. Clearly state when evidence is limited.
+
+Return only JSON with these string fields:
+overview, idioms, quotations, maxims_aphorisms, mottos_slogans, similes_metaphors, folk_lore_rhymes, cross_language_equivalents, source_and_attribution_notes, research_gaps.
+Use only the selected categories; for unselected categories return an empty string. Write all explanations in {language_name}, preserving original-language expressions and scripts."""
+    keys = [
+        "overview", "idioms", "quotations", "maxims_aphorisms", "mottos_slogans",
+        "similes_metaphors", "folk_lore_rhymes", "cross_language_equivalents",
+        "source_and_attribution_notes", "research_gaps",
+    ]
+    schema = {
+        "type": "object",
+        "properties": {key: {"type": "string"} for key in keys},
+        "required": keys,
+    }
+    response = requests.post(
+        API_URL,
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        json={
+            "model": MODEL,
+            "input": prompt,
+            "tools": [{"type": "google_search"}],
+            "generation_config": {"thinking_level": "low"},
+            "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
+        },
+        timeout=240,
+    )
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise RuntimeError("The research service returned an unreadable response.") from exc
+    if not response.ok:
+        error = result.get("error", {})
+        raise RuntimeError(error.get("message", f"Research request failed ({response.status_code})"))
+    output_text = ""
+    sources = []
+    for step in result.get("steps", []):
+        if step.get("type") != "model_output":
+            continue
+        for block in step.get("content", []):
+            if block.get("type") != "text":
+                continue
+            output_text += block.get("text", "")
+            for annotation in block.get("annotations", []):
+                url = annotation.get("url")
+                if annotation.get("type") == "url_citation" and isinstance(url, str):
+                    sources.append({"url": url, "title": annotation.get("title") or urlparse(url).netloc})
+    if not output_text:
+        output_text = result.get("output_text", "")
+    output_text = output_text.strip()
+    if output_text.startswith("```"):
+        output_text = output_text.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+    try:
+        data = json.loads(output_text)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("The research response could not be read as structured JSON.") from exc
+    return data, list({item["url"]: item for item in sources}.values())
+
+
+def render_expression_explorer():
+    with st.expander("📚 বাগধারা, বাণী, নীতিবাক্য ও ভাষার অলংকার / Idioms, Sayings & Figures of Speech", expanded=False):
+        st.write("বাংলা ও ইংরেজি—দুই ভাষাতেই বাগধারা, উদ্ধৃতি, নীতিবাক্য, আদর্শবাক্য, উপমা-রূপক এবং লোকজ বচন ও ছড়া এক জায়গায় খুঁজুন।")
+        st.caption("উদ্ধৃতির লেখক, উৎস ও ঐতিহাসিক পরিচয় যাচাই না হলে সেগুলিকে নিশ্চিত তথ্য হিসেবে দেখানো হবে না।")
+        with st.form("expression_explorer_form", clear_on_submit=False):
+            expression_language = st.radio(
+                "গবেষণার ভাষা / Research language",
+                ["Bengali", "English"],
+                format_func=lambda value: "বাংলা" if value == "Bengali" else "English",
+                horizontal=True,
+                key="expression_language",
+            )
+            expression_topic = st.text_input(
+                "বিষয়, ভাব বা নির্দিষ্ট বাক্য (ঐচ্ছিক) / Theme or phrase (optional)",
+                placeholder="যেমন: জীবন, সময়, বন্ধুত্ব, পরিশ্রম / e.g. life, time, friendship",
+                max_chars=160,
+            )
+            expression_categories = st.multiselect(
+                "কোন ধরনের উপাদান খুঁজবেন? / Select categories",
+                options=list(EXPRESSION_CATEGORIES),
+                default=list(EXPRESSION_CATEGORIES),
+                key="expression_categories",
+            )
+            expression_mode = st.radio(
+                "গবেষণার গভীরতা / Research depth",
+                ["Standard", "Deep Research"],
+                format_func=lambda value: "Standard · মাঝারি" if value == "Standard" else "Deep Research · বিস্তারিত",
+                horizontal=True,
+                key="expression_mode",
+            )
+            expression_submit = st.form_submit_button(
+                "সংগ্রহ ও গবেষণা শুরু করুন / Research collection",
+                type="primary",
+                use_container_width=True,
+            )
+        if expression_submit:
+            if not expression_categories:
+                st.warning("অন্তত একটি বিভাগ নির্বাচন করুন। / Select at least one category.")
+            else:
+                with st.spinner("উদাহরণ, ব্যবহার, উৎস ও attribution যাচাই করে সংগ্রহ তৈরি হচ্ছে…"):
+                    try:
+                        data, sources = research_expressions(
+                            expression_language, expression_topic.strip(),
+                            expression_categories, expression_mode,
+                        )
+                        st.session_state["expression_explorer_result"] = {
+                            "language": expression_language, "topic": expression_topic.strip(),
+                            "mode": expression_mode, "categories": expression_categories,
+                            "data": data, "sources": sources,
+                        }
+                        st.session_state.pop("expression_explorer_error", None)
+                    except Exception as exc:
+                        st.session_state.pop("expression_explorer_result", None)
+                        st.session_state["expression_explorer_error"] = str(exc)
+        if st.session_state.get("expression_explorer_error"):
+            st.error(st.session_state["expression_explorer_error"])
+        saved = st.session_state.get("expression_explorer_result")
+        if saved:
+            data = saved["data"]
+            language = saved["language"]
+            labels = [
+                ("overview", "সংক্ষিপ্ত পরিচিতি" if language == "Bengali" else "Overview"),
+                ("idioms", "বাগধারা / Idioms"),
+                ("quotations", "উদ্ধৃতি ও বাণী / Quotations"),
+                ("maxims_aphorisms", "নীতিবাক্য / Maxims & Aphorisms"),
+                ("mottos_slogans", "আদর্শবাক্য / Mottos & Slogans"),
+                ("similes_metaphors", "উপমা ও রূপক / Similes & Metaphors"),
+                ("folk_lore_rhymes", "বচন, লোকজ জ্ঞান ও ছড়া / Folk Lore & Rhymes"),
+                ("cross_language_equivalents", "অন্য ভাষায় সমতুল্য প্রকাশ / Cross-language Equivalents"),
+                ("source_and_attribution_notes", "উৎস ও লেখক-পরিচয় / Sources & Attribution"),
+                ("research_gaps", "প্রমাণের ঘাটতি / Research Gaps"),
+            ]
+            sections = []
+            for key, heading in labels:
+                value = data.get(key, "")
+                if value:
+                    sections.append((heading, value))
+                    with st.container(border=True):
+                        st.markdown(f"**{heading}**")
+                        st.markdown(value)
+            sources = saved["sources"]
+            if sources:
+                st.markdown("#### তথ্যসূত্র / Sources")
+                for source in sources:
+                    st.markdown(f"- [{source.get('title') or source['url']}]({source['url']})")
+            report_word = saved["topic"] or ("বাংলা ও ইংরেজি ভাষার প্রকাশভঙ্গি" if language == "Bengali" else "Bengali and English expressions")
+            safe_name = re.sub(r"[^\w-]+", "-", report_word).strip("-") or "expressions"
+            render_pdf_export(
+                "এই সংগ্রহের PDF তৈরি করুন / Create collection PDF",
+                "expression_explorer_pdf", f"{safe_name}-expressions.pdf",
+                "বাগধারা, বাণী ও ভাষার প্রকাশভঙ্গি" if language == "Bengali" else "Idioms, Sayings & Figures of Speech",
+                report_word, language, saved["mode"], sections, sources,
+            )
+            if st.button("📚 Research Library-তে সংরক্ষণ করুন / Save to Research Library", key="expression_explorer_save"):
+                add_to_research_library({
+                    "kind": "Expressions & Sayings Collection", "word": report_word,
+                    "title": "বাগধারা, বাণী ও ভাষার প্রকাশভঙ্গি" if language == "Bengali" else "Idioms, Sayings & Figures of Speech",
+                    "language": language, "mode": saved["mode"],
+                    "sections": [[str(heading), str(content)] for heading, content in sections],
+                    "sources": [{"title": str(item.get("title", "")), "url": str(item.get("url", ""))} for item in sources],
+                })
+                st.success("সংগ্রহটি Research Library-তে সংরক্ষিত হয়েছে।")
+                st.rerun()
+
 def render_research_notebook():
     with st.expander("📝 Research Notebook — গবেষণা নোট", expanded=False):
         st.write("নিজের পর্যবেক্ষণ, অনিশ্চিত প্রশ্ন, বইয়ের পৃষ্ঠা বা পরবর্তী যাচাইয়ের কাজ লিখে Research Library-তে সংরক্ষণ করুন।")
@@ -1310,6 +1499,8 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
                 st.toast("Historical research saved to your Research Library.")
                 st.rerun()
 
+
+render_expression_explorer()
 
 render_word_comparison()
 render_research_notebook()
