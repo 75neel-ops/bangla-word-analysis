@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 import requests
 import streamlit as st
 import streamlit.components.v1 as components
+from language_explorer import render_language_explorer
 
 MODEL = "gemini-3.8-flash"
 API_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
@@ -2704,3 +2705,5 @@ def render_academic_report_studio():
 
 
 render_academic_report_studio()
+
+render_language_explorer(st, requests, API_URL, MODEL, add_to_research_library)
