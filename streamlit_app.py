@@ -2506,3 +2506,178 @@ def render_hypothesis_builder():
 
 
 render_hypothesis_builder()
+
+
+def render_academic_report_studio():
+    library = st.session_state.setdefault("research_library", [])
+    with st.expander("🎓 Research Quality & Academic Report Studio — গবেষণার মান ও একাডেমিক প্রতিবেদন", expanded=False):
+        st.write(
+            "Research Library-তে সংরক্ষিত একাধিক বিশ্লেষণ, ঐতিহাসিক পাঠ-অনুসন্ধান, সাহিত্যিক উদাহরণ, "
+            "তুলনামূলক ভাষাতত্ত্ব ও hypothesis একত্র করে একটি সমন্বিত গবেষণা-প্রতিবেদন তৈরি করুন।"
+        )
+        st.info(
+            "এই Studio সংরক্ষিত ফলাফল একত্র করে; নিজে থেকে বিরোধ মেটায় না বা কোনো hypothesis-কে সত্যে উন্নীত করে না। "
+            "আপনার synthesis, মতভেদ ও গবেষণার সীমাবদ্ধতা আলাদা করে যোগ করুন।"
+        )
+        if not library:
+            st.warning("প্রথমে বিভিন্ন গবেষণার ফল Research Library-তে সংরক্ষণ করুন।")
+            return
+
+        labels = [
+            f"{item.get('title') or item.get('word', 'Research')} · {item.get('kind', 'Research')} · {item.get('saved_at', '')[:16]} · #{index + 1}"
+            for index, item in enumerate(library)
+        ]
+        with st.form("academic_report_studio_form", clear_on_submit=False):
+            chosen_labels = st.multiselect(
+                "একত্র করতে চান এমন সংরক্ষিত গবেষণা নির্বাচন করুন",
+                options=labels,
+                default=[],
+                help="দুই বা তার বেশি প্রতিবেদন নির্বাচন করলে তুলনামূলক প্রতিবেদন সবচেয়ে কার্যকর হবে।",
+            )
+            report_title = st.text_input("Report title / প্রতিবেদনের শিরোনাম", value="Comparative Linguistic Research Report")
+            research_synthesis = st.text_area(
+                "Your synthesis / আপনার সমন্বিত বিশ্লেষণ",
+                height=130,
+                placeholder="বিভিন্ন প্রতিবেদনের মধ্যে কোন বিষয়গুলি মেলে? কোন সিদ্ধান্তগুলি সবচেয়ে শক্ত প্রমাণে দাঁড়িয়ে?",
+            )
+            conflicting_findings = st.text_area(
+                "Conflicting findings / পরস্পরবিরোধী ব্যাখ্যা",
+                height=120,
+                placeholder="কোন উৎস বা গবেষণা ভিন্ন ব্যাখ্যা দিচ্ছে? কোন তথ্যের ভিত্তিতে মতভেদ?",
+            )
+            evidence_gaps = st.text_area(
+                "Evidence gaps & limitations / প্রমাণের ঘাটতি ও সীমাবদ্ধতা",
+                height=110,
+                placeholder="কোন প্রাথমিক পাঠ, অভিধান, পাণ্ডুলিপি বা ধ্বনিগত তথ্য এখনও প্রয়োজন?",
+            )
+            next_steps = st.text_area(
+                "Further research plan / পরবর্তী গবেষণার পরিকল্পনা",
+                height=90,
+                placeholder="পরবর্তী ধাপে কী যাচাই বা সংগ্রহ করবেন?",
+            )
+            report_language = st.selectbox(
+                "PDF language and script support",
+                ["Bengali (বাংলা font)", "English (Latin font)"],
+                help="বাংলা নির্বাচন করলে বাংলা TTF font ব্যবহার হবে। English নির্বাচন করলে Latin font ব্যবহৃত হবে।",
+            )
+            make_report = st.form_submit_button(
+                "সমন্বিত গবেষণা প্রতিবেদন প্রস্তুত করুন",
+                type="primary",
+                use_container_width=True,
+            )
+
+        if make_report:
+            if len(chosen_labels) < 1:
+                st.warning("কমপক্ষে একটি সংরক্ষিত গবেষণা নির্বাচন করুন।")
+            elif not report_title.strip():
+                st.warning("প্রতিবেদনের শিরোনাম লিখুন।")
+            else:
+                selected_indices = [labels.index(label) for label in chosen_labels]
+                selected_items = [library[index] for index in selected_indices]
+                combined_sections = [
+                    ["Executive summary / সারসংক্ষেপ", research_synthesis.strip() or "গবেষক এখনও নিজস্ব সারসংক্ষেপ যোগ করেননি।"],
+                    ["Conflicting findings / মতভেদ", conflicting_findings.strip() or "নির্বাচিত নোটে আলাদা করে মতভেদ নথিভুক্ত করা হয়নি; মূল প্রতিবেদনগুলি পাশাপাশি পড়ুন।"],
+                    ["Evidence gaps / প্রমাণের ঘাটতি", evidence_gaps.strip() or "গবেষক এখনও নির্দিষ্ট গবেষণা-ঘাটতি যোগ করেননি।"],
+                    ["Further research plan / পরবর্তী পরিকল্পনা", next_steps.strip() or "পরবর্তী গবেষণার পরিকল্পনা এখনও যোগ করা হয়নি।"],
+                ]
+                combined_sources = []
+                seen_urls = set()
+                inventory_lines = []
+                for index, item in enumerate(selected_items, 1):
+                    inventory_lines.append(
+                        f"{index}. {item.get('title') or item.get('word', 'Research')} | "
+                        f"Type: {item.get('kind', 'Research')} | Language: {item.get('language', '')} | "
+                        f"Saved: {item.get('saved_at', 'date not recorded')}"
+                    )
+                    combined_sections.append([
+                        f"Study {index}: {item.get('title') or item.get('word', 'Research')}",
+                        f"Research type: {item.get('kind', 'Research')}\n"
+                        f"Language: {item.get('language', '')}\n"
+                        f"Research mode: {item.get('mode', '')}\n"
+                        f"Saved: {item.get('saved_at', '')}",
+                    ])
+                    for heading, content in item.get("sections", []):
+                        if content:
+                            combined_sections.append([f"Study {index} — {heading}", str(content)])
+                    for source in item.get("sources", []):
+                        url = str(source.get("url", "")).strip()
+                        parsed = urlparse(url)
+                        if parsed.scheme in ("http", "https") and parsed.netloc and url.rstrip("/") not in seen_urls:
+                            seen_urls.add(url.rstrip("/"))
+                            combined_sources.append({
+                                "title": source.get("title") or parsed.netloc,
+                                "url": url,
+                            })
+                combined_sections.insert(0, [
+                    "Selected research inventory / নির্বাচিত গবেষণার তালিকা",
+                    "\n".join(inventory_lines),
+                ])
+                combined_sections.extend([
+                    ["Evidence and interpretation policy / প্রমাণ মূল্যায়নের নীতি",
+                     "এই প্রতিবেদন নির্বাচিত Research Library নোটের সংকলন। উৎসের URL থাকা মানেই সংশ্লিষ্ট দাবি প্রমাণিত নয়। "
+                     "প্রাথমিক পাঠ, scholarly edition, dictionary quotation, catalogue এবং secondary discussion-এর প্রমাণমূল্য আলাদা। "
+                     "অনিশ্চিত তারিখ, reconstructed form এবং unverified lead-কে নিশ্চিত তথ্য হিসেবে ব্যবহার করা যাবে না."],
+                    ["Research quality checklist / গবেষণার মান যাচাই",
+                     "- প্রতিটি ঐতিহাসিক দাবির পাশে নির্দিষ্ট উৎস আছে কি?\n"
+                     "- উদ্ধৃতি মূল পাঠ বা নির্ভরযোগ্য scholarly edition-এ মিলিয়ে দেখা হয়েছে কি?\n"
+                     "- composition date, manuscript date ও publication/edition date আলাদা করা হয়েছে কি?\n"
+                     "- cognacy দাবি করলে নিয়মিত sound correspondence ও একাধিক তুলনামূলক উদাহরণ আছে কি?\n"
+                     "- বিকল্প ব্যাখ্যা ও counter-evidence বিবেচনা করা হয়েছে কি?\n"
+                     "- hypothesis-কে established finding থেকে আলাদা রাখা হয়েছে কি?"],
+                ])
+                pdf_language = "Bengali" if report_language.startswith("Bengali") else "English"
+                st.session_state["academic_report_sections"] = combined_sections
+                st.session_state["academic_report_sources"] = combined_sources
+                st.session_state["academic_report_title"] = report_title.strip()
+                st.session_state["academic_report_word"] = " + ".join(
+                    str(item.get("word", "Research")) for item in selected_items
+                )
+                st.session_state["academic_report_language"] = pdf_language
+                st.session_state["academic_report_id"] = "|".join(str(item.get("id", "")) for item in selected_items)
+                st.session_state.pop("academic_report_pdf", None)
+                st.session_state.pop("academic_report_error", None)
+                st.success(
+                    f"{len(selected_items)}টি গবেষণা একত্র করা হয়েছে; {len(combined_sources)}টি স্বতন্ত্র source URL সংগ্রহ করা হয়েছে। "
+                    "এখন PDF তৈরি করতে নিচের বোতাম ব্যবহার করুন।"
+                )
+
+        sections = st.session_state.get("academic_report_sections")
+        if sections:
+            st.markdown("#### Report preview / প্রতিবেদনের পূর্বরূপ")
+            st.caption(
+                f"{st.session_state.get('academic_report_title', '')} · "
+                f"{len(sections)}টি section · {len(st.session_state.get('academic_report_sources', []))}টি source URL"
+            )
+            for heading, content in sections[:8]:
+                with st.expander(heading, expanded=False):
+                    st.markdown(content)
+            if len(sections) > 8:
+                st.caption(f"আরও {len(sections) - 8}টি section PDF-এ অন্তর্ভুক্ত হবে।")
+            if st.button("সম্পূর্ণ Academic PDF তৈরি করুন", key="academic_report_make_pdf", type="primary"):
+                with st.spinner("সমন্বিত একাডেমিক PDF তৈরি হচ্ছে…"):
+                    try:
+                        st.session_state["academic_report_pdf"] = build_research_pdf(
+                            st.session_state["academic_report_title"],
+                            st.session_state["academic_report_word"],
+                            st.session_state["academic_report_language"],
+                            "Compiled research report",
+                            sections,
+                            st.session_state.get("academic_report_sources", []),
+                        )
+                        st.session_state.pop("academic_report_error", None)
+                    except Exception as exc:
+                        st.session_state.pop("academic_report_pdf", None)
+                        st.session_state["academic_report_error"] = str(exc)
+            if st.session_state.get("academic_report_error"):
+                st.error(st.session_state["academic_report_error"])
+            if st.session_state.get("academic_report_pdf"):
+                st.download_button(
+                    "Academic Research PDF ডাউনলোড করুন",
+                    data=st.session_state["academic_report_pdf"],
+                    file_name="academic-linguistic-research-report.pdf",
+                    mime="application/pdf",
+                    key="academic_report_download_pdf",
+                )
+
+
+render_academic_report_studio()
