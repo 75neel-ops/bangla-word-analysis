@@ -2011,4 +2011,175 @@ render_corpus_frequency_research()
 
 render_word_family_network()
 
+
+def research_literary_usage(word: str, language: str, genre: str):
+    """Find literary/cultural uses with grounded citations and careful edition dating."""
+    api_key = st.secrets["GEMINI_API_KEY"]
+    language_name = "Bengali" if language == "Bengali" else "English"
+    genre_scope = genre if genre != "All genres" else "poetry, fiction, drama, essays, songs, folklore, religious/philosophical texts and newspapers"
+    prompt = f"""Research the literary and cultural use of the exact {language_name} word “{word}”.
+Focus on {genre_scope}. Use Google Search grounding. Return JSON only.
+Find up to 8 distinct, independently traceable examples from different works, authors, periods or genres where evidence genuinely supports them. Fewer examples are better than fabricated or repetitive ones.
+For each occurrence provide: period (date/range as documented), author, work_title, genre, exact_excerpt (short exact excerpt only if it is visible in a reliable source; otherwise empty string), surrounding_context (explain the sense without pretending to quote), word_form (exact spelling as shown in source, including historical spelling), sense_in_context, publication_or_edition_date, composition_or_performance_date (if known; otherwise say unknown), source_type (primary text, scholarly edition, digital archive, catalogue, secondary study, unverified lead), source_title, source_url, verification_note.
+Prioritise digitised primary texts, scholarly editions, university libraries, national libraries, reputable literary archives, critical editions and academic studies. For Bengali include relevant genres and periods such as medieval poetry, Mangal-kavya, Vaishnava/Shakta literature, folk traditions, early prose, modern poetry/fiction/drama and songs where relevant. For English include Old/Middle/Early Modern/Modern English where relevant, plus poetry, drama, fiction, essays and folk texts.
+Do not invent a quotation, page number, stanza, author attribution, title, date or URL. Do not reproduce long copyrighted passages; exact excerpts should be brief (max 20 words each) and only when the source page itself displays the wording. Clearly distinguish composition date, first publication, edition date and manuscript date. A catalogue record proves a work/item exists, not that it contains this word. A secondary discussion is not a primary occurrence. If you cannot verify the exact word in a source, place it in unverified_leads instead of verified_examples.
+Also return cultural_patterns (brief synthesis), research_gaps, limitations, and unverified_leads (array with lead, reason, source_url). Write explanatory text in {language_name}."""
+    schema = {
+        "type": "object",
+        "properties": {
+            "verified_examples": {"type": "array", "items": {"type": "object", "properties": {
+                "period": {"type": "string"}, "author": {"type": "string"}, "work_title": {"type": "string"},
+                "genre": {"type": "string"}, "exact_excerpt": {"type": "string"}, "surrounding_context": {"type": "string"},
+                "word_form": {"type": "string"}, "sense_in_context": {"type": "string"},
+                "publication_or_edition_date": {"type": "string"}, "composition_or_performance_date": {"type": "string"},
+                "source_type": {"type": "string"}, "source_title": {"type": "string"},
+                "source_url": {"type": "string"}, "verification_note": {"type": "string"}
+            }, "required": ["period", "author", "work_title", "genre", "exact_excerpt", "surrounding_context", "word_form", "sense_in_context", "publication_or_edition_date", "composition_or_performance_date", "source_type", "source_title", "source_url", "verification_note"]}},
+            "cultural_patterns": {"type": "string"}, "research_gaps": {"type": "string"},
+            "limitations": {"type": "string"},
+            "unverified_leads": {"type": "array", "items": {"type": "object", "properties": {
+                "lead": {"type": "string"}, "reason": {"type": "string"}, "source_url": {"type": "string"}
+            }, "required": ["lead", "reason", "source_url"]}}
+        },
+        "required": ["verified_examples", "cultural_patterns", "research_gaps", "limitations", "unverified_leads"]
+    }
+    response = requests.post(
+        API_URL,
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        json={"model": MODEL, "input": prompt, "tools": [{"type": "google_search"}],
+              "generation_config": {"thinking_level": "medium"},
+              "response_format": {"type": "text", "mime_type": "application/json", "schema": schema}},
+        timeout=(20, 240),
+    )
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise RuntimeError("Literary research response could not be read.") from exc
+    if not response.ok:
+        error = result.get("error", {})
+        raise RuntimeError(error.get("message", f"Research request failed ({response.status_code})"))
+    output_text, sources = "", []
+    for step in result.get("steps", []):
+        if step.get("type") != "model_output":
+            continue
+        for block in step.get("content", []):
+            if block.get("type") == "text":
+                output_text += block.get("text", "")
+                for annotation in block.get("annotations", []):
+                    url = annotation.get("url")
+                    if annotation.get("type") == "url_citation" and isinstance(url, str):
+                        sources.append({"url": url, "title": annotation.get("title") or urlparse(url).netloc})
+    if not output_text:
+        output_text = result.get("output_text", "")
+    output_text = output_text.strip()
+    if output_text.startswith("```"):
+        output_text = output_text.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+    try:
+        data = json.loads(output_text)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Literary research result was not valid JSON.") from exc
+    unique_sources = {item["url"].rstrip("/"): item for item in sources}
+    return data, list(unique_sources.values())
+
+
+def render_literary_cultural_usage_explorer():
+    with st.expander("📚 Literature & Cultural Usage Explorer — সাহিত্য ও সংস্কৃতিতে শব্দের ব্যবহার", expanded=False):
+        st.write(
+            "বাংলা ও ইংরেজি সাহিত্য, কবিতা, নাটক, কথাসাহিত্য, গান, লোকসাহিত্য ও ঐতিহাসিক লেখায় "
+            "একটি শব্দ কীভাবে ব্যবহৃত হয়েছে—উৎস-সহ উদাহরণ অনুসন্ধান করুন।"
+        )
+        st.caption(
+            "এটি word occurrence research। কোনো গ্রন্থের catalogue entry-কে শব্দটির উপস্থিতির প্রমাণ ধরা হবে না; "
+            "রচনার সময়, প্রথম প্রকাশ, ব্যবহৃত সংস্করণ ও পাণ্ডুলিপির তারিখ আলাদা করে দেখানো হবে।"
+        )
+        with st.form("literary_cultural_usage_form", clear_on_submit=False):
+            literary_language = st.radio("ভাষা / Language", ["Bengali", "English"], horizontal=True, key="literary_language")
+            literary_word = st.text_input("শব্দ / Word", max_chars=80, placeholder="যেমন: আলো / light", key="literary_word")
+            literary_genre = st.selectbox(
+                "সাহিত্যধারা / Genre",
+                ["All genres", "Poetry", "Fiction and short stories", "Drama", "Songs and folk literature", "Essays and philosophy", "Religious and historical texts"],
+                key="literary_genre",
+            )
+            literary_submit = st.form_submit_button("সাহিত্যিক ব্যবহার অনুসন্ধান করুন", type="primary", use_container_width=True)
+        if literary_submit:
+            if not literary_word.strip():
+                st.warning("একটি শব্দ লিখুন। / Please enter a word.")
+            else:
+                try:
+                    with st.spinner("সাহিত্যিক গ্রন্থ, ডিজিটাল আর্কাইভ ও গবেষণা-সূত্র অনুসন্ধান চলছে…"):
+                        data, sources = research_literary_usage(literary_word.strip(), literary_language, literary_genre)
+                    st.session_state["literary_usage_result"] = (literary_word.strip(), literary_language, literary_genre, data, sources)
+                    st.session_state.pop("literary_usage_error", None)
+                except Exception as exc:
+                    st.session_state.pop("literary_usage_result", None)
+                    st.session_state["literary_usage_error"] = str(exc)
+        if st.session_state.get("literary_usage_error"):
+            st.error(st.session_state["literary_usage_error"])
+        saved = st.session_state.get("literary_usage_result")
+        if saved:
+            word, language, genre, data, sources = saved
+            examples = data.get("verified_examples", []) if isinstance(data.get("verified_examples"), list) else []
+            citation_urls = {x.get("url", "").rstrip("/") for x in sources if x.get("url")}
+            st.markdown(f"### {word} — Literary and cultural occurrences")
+            if examples:
+                for index, item in enumerate(examples, 1):
+                    st.markdown(f"#### {index}. {item.get('work_title', 'Untitled work')} · {item.get('period', 'Date uncertain')}")
+                    st.caption(f"{item.get('author', 'Author not identified')} · {item.get('genre', genre)} · {item.get('source_type', 'Source type unspecified')}")
+                    st.markdown(f"**Word form:** {item.get('word_form', word)}")
+                    st.markdown(f"**Sense in context:** {item.get('sense_in_context', '')}")
+                    if item.get("exact_excerpt"):
+                        st.markdown("> " + str(item["exact_excerpt"]))
+                    else:
+                        st.caption("No exact quotation supplied; context is a research summary, not a quotation.")
+                    st.write(f"**Composition/performance:** {item.get('composition_or_performance_date', 'Unknown')}  \n**Publication/edition:** {item.get('publication_or_edition_date', 'Unknown')}")
+                    st.write(item.get("surrounding_context", ""))
+                    st.write(f"**Verification note:** {item.get('verification_note', '')}")
+                    url = str(item.get("source_url", "")).strip()
+                    if url.startswith(("https://", "http://")):
+                        st.markdown(f"[{item.get('source_title') or 'Open source'}]({url})")
+                        if url.rstrip("/") in citation_urls:
+                            st.caption("URL appears in this search's Google Search citations; exact wording still requires checking in the source.")
+                        else:
+                            st.warning("This URL did not appear in the search citation list. Treat this occurrence as needing independent verification.")
+                    else:
+                        st.warning("No source URL supplied; independent verification is required.")
+            else:
+                st.info("এই অনুসন্ধানে যথেষ্ট traceable literary occurrences পাওয়া যায়নি।")
+            st.markdown("**Cultural patterns / সাংস্কৃতিক প্রবণতা**")
+            st.write(data.get("cultural_patterns", ""))
+            st.markdown("**Research gaps / গবেষণার ঘাটতি**")
+            st.write(data.get("research_gaps", ""))
+            st.markdown("**Limitations / সীমাবদ্ধতা**")
+            st.write(data.get("limitations", ""))
+            leads = data.get("unverified_leads", [])
+            if leads:
+                with st.expander("Unverified leads — আরও যাচাই প্রয়োজন"):
+                    for lead in leads:
+                        st.markdown(f"- **{lead.get('lead', '')}** — {lead.get('reason', '')}")
+                        if lead.get("source_url", "").startswith(("https://", "http://")):
+                            st.markdown(f"  [Open lead]({lead['source_url']})")
+            if sources:
+                with st.expander("Google Search citations returned"):
+                    for source in sources:
+                        st.markdown(f"- [{source.get('title') or source['url']}]({source['url']})")
+            if st.button("এই Literature & Cultural Usage report Research Library-তে সংরক্ষণ করুন", key="literary_usage_save"):
+                report_sections = [
+                    ["Literary occurrences", json.dumps(examples, ensure_ascii=False, indent=2)],
+                    ["Cultural patterns", data.get("cultural_patterns", "")],
+                    ["Research gaps", data.get("research_gaps", "")],
+                    ["Limitations", data.get("limitations", "")],
+                    ["Unverified leads", json.dumps(leads, ensure_ascii=False, indent=2)],
+                ]
+                add_to_research_library({
+                    "kind": "Literature & Cultural Usage Research", "word": word,
+                    "title": f"Literature and cultural usage: {word}", "language": language,
+                    "mode": "Grounded literary research",
+                    "sections": report_sections,
+                    "sources": sources,
+                })
+                st.success("Literary usage report saved to Research Library.")
+
+
 render_semantic_evolution_explorer()
+
+render_literary_cultural_usage_explorer()
