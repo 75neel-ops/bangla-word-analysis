@@ -2383,3 +2383,126 @@ def render_multilingual_comparative_lab():
 render_literary_cultural_usage_explorer()
 
 render_multilingual_comparative_lab()
+
+
+def render_hypothesis_builder():
+    with st.expander("🧪 Research Notebook & Hypothesis Builder — গবেষণা-অনুমান নির্মাণ", expanded=False):
+        st.write(
+            "নিজের ভাষাতাত্ত্বিক অনুমানকে পরীক্ষাযোগ্য গবেষণা-প্রস্তাবে রূপ দিন। "
+            "সমর্থনকারী প্রমাণের পাশাপাশি বিরুদ্ধ-প্রমাণ, বিকল্প ব্যাখ্যা এবং কীভাবে অনুমানটি পরীক্ষা করা যাবে—সব লিখে রাখুন।"
+        )
+        st.info(
+            "এখানে সংরক্ষিত hypothesis আপনার গবেষণা-নোট, প্রতিষ্ঠিত সত্য নয়। "
+            "নিজের confidence rating-ও প্রমাণের মানের বিকল্প নয়।"
+        )
+        with st.form("linguistic_hypothesis_builder_form", clear_on_submit=False):
+            hypothesis_title = st.text_input("Hypothesis title / শিরোনাম", max_chars=140)
+            hypothesis_language = st.selectbox(
+                "Research language / ভাষা",
+                ["Bengali", "English", "Multilingual", "Other"],
+                key="hypothesis_language",
+            )
+            hypothesis_statement = st.text_area(
+                "Hypothesis / আপনার অনুমান",
+                height=110,
+                placeholder="যেমন: দুটি শব্দের মধ্যে ঐতিহাসিক ধার-সম্পর্ক থাকতে পারে—কোন প্রমাণে এই ধারণা?",
+            )
+            research_question = st.text_area(
+                "Research question / কী যাচাই করতে চান?",
+                height=80,
+                placeholder="কোন নির্দিষ্ট প্রশ্নের উত্তর খুঁজছেন?",
+            )
+            supporting_evidence = st.text_area(
+                "Supporting evidence / সমর্থনকারী প্রমাণ",
+                height=120,
+                placeholder="উৎস, উদ্ধৃতি, ধ্বনি-সামঞ্জস্য, তারিখ, পৃষ্ঠা বা পর্যবেক্ষণ লিখুন।",
+            )
+            counter_evidence = st.text_area(
+                "Counter-evidence / বিরুদ্ধ-প্রমাণ ও আপত্তি",
+                height=120,
+                placeholder="কোন তথ্য আপনার অনুমানের বিরুদ্ধে যায়? বিকল্প ব্যাখ্যা কী?",
+            )
+            alternative_explanations = st.text_area(
+                "Alternative explanations / বিকল্প ব্যাখ্যা",
+                height=90,
+            )
+            test_predictions = st.text_area(
+                "Testable predictions / কী পাওয়া গেলে অনুমানটি সমর্থিত বা দুর্বল হবে?",
+                height=90,
+            )
+            source_urls_text = st.text_area(
+                "Source URLs / তথ্যসূত্রের লিংক (প্রতি লাইনে একটি)",
+                height=90,
+                placeholder="https://...",
+            )
+            col_status, col_confidence = st.columns(2)
+            with col_status:
+                hypothesis_status = st.selectbox(
+                    "Research status",
+                    ["Not tested", "Under investigation", "Provisionally supported", "Challenged", "Rejected", "Inconclusive"],
+                )
+            with col_confidence:
+                hypothesis_confidence = st.selectbox(
+                    "Your current confidence",
+                    ["Very low", "Low", "Moderate", "High", "Not assessed"],
+                    index=4,
+                )
+            hypothesis_submit = st.form_submit_button(
+                "Hypothesis Research Library-তে সংরক্ষণ করুন",
+                type="primary",
+                use_container_width=True,
+            )
+        if hypothesis_submit:
+            if not hypothesis_title.strip() or not hypothesis_statement.strip() or not research_question.strip():
+                st.warning("শিরোনাম, hypothesis এবং research question—এই তিনটি পূরণ করুন।")
+            else:
+                source_urls = []
+                invalid_urls = []
+                for raw_url in source_urls_text.splitlines():
+                    url = raw_url.strip()
+                    if not url:
+                        continue
+                    if urlparse(url).scheme in ("http", "https") and urlparse(url).netloc:
+                        source_urls.append({"title": urlparse(url).netloc, "url": url})
+                    else:
+                        invalid_urls.append(url)
+                if invalid_urls:
+                    st.warning("কিছু লিংক বাদ দেওয়া হয়েছে, কারণ সেগুলি পূর্ণ http/https URL নয়: " + ", ".join(invalid_urls))
+                sections = [
+                    ["Hypothesis", hypothesis_statement.strip()],
+                    ["Research question", research_question.strip()],
+                    ["Supporting evidence", supporting_evidence.strip() or "Not yet recorded."],
+                    ["Counter-evidence and objections", counter_evidence.strip() or "Not yet recorded."],
+                    ["Alternative explanations", alternative_explanations.strip() or "Not yet recorded."],
+                    ["Testable predictions", test_predictions.strip() or "Not yet recorded."],
+                    ["Research status", hypothesis_status],
+                    ["Researcher's current confidence", hypothesis_confidence],
+                ]
+                add_to_research_library({
+                    "kind": "Research Hypothesis",
+                    "word": hypothesis_title.strip(),
+                    "title": hypothesis_title.strip(),
+                    "language": hypothesis_language,
+                    "mode": "Hypothesis notebook",
+                    "sections": sections,
+                    "sources": source_urls,
+                })
+                st.success("Hypothesis Research Library-তে সংরক্ষিত হয়েছে।")
+                st.caption("JSON backup ডাউনলোড করে রাখলে পরবর্তী session-এও এটি ফিরিয়ে আনতে পারবেন।")
+        hypothesis_items = [
+            item for item in st.session_state.get("research_library", [])
+            if item.get("kind") == "Research Hypothesis"
+        ]
+        if hypothesis_items:
+            st.markdown("#### Saved hypotheses / সংরক্ষিত অনুমান")
+            for item in reversed(hypothesis_items):
+                with st.container(border=True):
+                    st.markdown(f"**{item.get('title') or item.get('word', 'Untitled hypothesis')}**")
+                    st.caption(f"{item.get('language', '')} · {item.get('saved_at', '')}")
+                    for heading, content in item.get("sections", []):
+                        if heading in ("Hypothesis", "Research question", "Research status", "Researcher's current confidence"):
+                            st.write(f"**{heading}:** {content}")
+                    st.caption("সম্পূর্ণ নোট, বিরুদ্ধ-প্রমাণ ও সূত্র Research Library-তে পাওয়া যাবে।")
+
+
+render_hypothesis_builder()
