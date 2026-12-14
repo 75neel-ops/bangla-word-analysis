@@ -1705,9 +1705,154 @@ def render_corpus_frequency_research():
         )
 
 
+
+def research_word_network(word: str, language: str):
+    """Build a cautious, sourced word-family network as structured data."""
+    api_key = st.secrets["GEMINI_API_KEY"]
+    language_name = "Bengali" if language == "Bengali" else "English"
+    prompt = f"""Create a cautious linguistic word-family and concept network centred on the {language_name} word “{word}”.
+Use Google Search grounding and return JSON only.
+Create 5–10 nodes including the queried word. Each node must have: id (short unique ASCII identifier), label (word or concept), language, relation_note (brief explanation), confidence (Established, Probable, Debated, Speculative, or Unverified).
+Create 4–12 edges. Each edge must have: source (node id), target (node id), relation (choose only: Derived from, Inherited cognate, Borrowed from, Semantic association, Compound/inflection, Similar sound only, Uncertain hypothesis), explanation, confidence (same labels).
+Critical rules: never infer cognacy from sound resemblance alone; do not invent reconstructed roots or unattested forms; distinguish borrowing from inheritance; semantic association is not etymological kinship; mark disputed links Debated or Unverified; include contradictory evidence or explain why a proposed link is uncertain. Every node and edge must be linguistically relevant. Include the central word as node id "central". If reliable related words cannot be found, return fewer nodes and edges rather than padding.
+Also return a short methodology string and a limitations string. JSON schema: nodes array of objects (id,label,language,relation_note,confidence), edges array of objects (source,target,relation,explanation,confidence), methodology string, limitations string. Write explanations in {language_name}."""
+    schema = {
+        "type": "object",
+        "properties": {
+            "nodes": {"type": "array", "items": {"type": "object", "properties": {
+                "id": {"type": "string"}, "label": {"type": "string"}, "language": {"type": "string"},
+                "relation_note": {"type": "string"}, "confidence": {"type": "string"}
+            }, "required": ["id", "label", "language", "relation_note", "confidence"]}},
+            "edges": {"type": "array", "items": {"type": "object", "properties": {
+                "source": {"type": "string"}, "target": {"type": "string"}, "relation": {"type": "string"},
+                "explanation": {"type": "string"}, "confidence": {"type": "string"}
+            }, "required": ["source", "target", "relation", "explanation", "confidence"]}},
+            "methodology": {"type": "string"}, "limitations": {"type": "string"}
+        },
+        "required": ["nodes", "edges", "methodology", "limitations"]
+    }
+    response = requests.post(
+        API_URL,
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        json={"model": MODEL, "input": prompt, "tools": [{"type": "google_search"}],
+              "generation_config": {"thinking_level": "low"},
+              "response_format": {"type": "text", "mime_type": "application/json", "schema": schema}},
+        timeout=180,
+    )
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise RuntimeError("The word network response could not be read.") from exc
+    if not response.ok:
+        error = result.get("error", {})
+        raise RuntimeError(error.get("message", f"Network research failed ({response.status_code})"))
+    output_text, sources = "", []
+    for step in result.get("steps", []):
+        if step.get("type") != "model_output":
+            continue
+        for block in step.get("content", []):
+            if block.get("type") == "text":
+                output_text += block.get("text", "")
+                for annotation in block.get("annotations", []):
+                    url = annotation.get("url")
+                    if annotation.get("type") == "url_citation" and isinstance(url, str):
+                        sources.append({"url": url, "title": annotation.get("title") or urlparse(url).netloc})
+    if not output_text:
+        output_text = result.get("output_text", "")
+    output_text = output_text.strip()
+    if output_text.startswith("```"):
+        output_text = output_text.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+    try:
+        data = json.loads(output_text)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("The word network data was not valid JSON.") from exc
+    return data, list({item["url"]: item for item in sources}.values())
+
+
+def render_word_family_network():
+    with st.expander("🕸️ Word Family & Concept Network — শব্দ-পরিবার ও ধারণার মানচিত্র", expanded=False):
+        st.write("একটি শব্দের সঙ্গে যুক্ত উৎপন্ন শব্দ, cognates, loanwords ও অর্থগত সম্পর্ককে আলাদা রঙের রেখায় দেখুন।")
+        with st.form("word_family_network_form", clear_on_submit=False):
+            network_language = st.radio("ভাষা / Language", ["Bengali", "English"], horizontal=True, key="network_language")
+            network_word = st.text_input("মূল শব্দ / Central word", max_chars=80, placeholder="যেমন: আলো / light", key="network_word")
+            network_submit = st.form_submit_button("শব্দ-সম্পর্কের মানচিত্র তৈরি করুন", type="primary", use_container_width=True)
+        if network_submit:
+            if not network_word.strip():
+                st.warning("একটি শব্দ লিখুন। / Please enter a word.")
+            else:
+                try:
+                    with st.spinner("শব্দের সম্পর্ক ও ঐতিহাসিক সূত্র অনুসন্ধান করা হচ্ছে…"):
+                        data, sources = research_word_network(network_word.strip(), network_language)
+                    st.session_state["word_family_network_result"] = (network_word.strip(), network_language, data, sources)
+                    st.session_state.pop("word_family_network_error", None)
+                except Exception as exc:
+                    st.session_state.pop("word_family_network_result", None)
+                    st.session_state["word_family_network_error"] = str(exc)
+        if st.session_state.get("word_family_network_error"):
+            st.error(st.session_state["word_family_network_error"])
+        saved = st.session_state.get("word_family_network_result")
+        if saved:
+            word, language, data, sources = saved
+            nodes = data.get("nodes", []) if isinstance(data.get("nodes"), list) else []
+            edges = data.get("edges", []) if isinstance(data.get("edges"), list) else []
+            node_by_id = {str(n.get("id")): n for n in nodes if isinstance(n, dict) and n.get("id") and n.get("label")}
+            valid_edges = [e for e in edges if isinstance(e, dict) and e.get("source") in node_by_id and e.get("target") in node_by_id]
+            if node_by_id:
+                palette = {"central": "#f3d28b", "Established": "#d9ead3", "Probable": "#d9eaf7", "Debated": "#fce5cd", "Speculative": "#eadcf8", "Unverified": "#eeeeee"}
+                dot = ["digraph WordNetwork {", 'graph [rankdir="LR", bgcolor="transparent", pad="0.25", nodesep="0.45", ranksep="0.8"];', 'node [shape="box", style="rounded,filled", color="#8b9aaa", fontname="Arial", fontsize="11", margin="0.14,0.09"];', 'edge [fontname="Arial", fontsize="9", color="#718096", arrowsize="0.7"];']
+                for node_id, node in node_by_id.items():
+                    label = str(node.get("label", "")).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+                    note = str(node.get("relation_note", "")).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+                    confidence = str(node.get("confidence", "Unverified"))
+                    fill = palette.get(confidence, "#eeeeee")
+                    dot.append(f'"{node_id}" [label="{label}\\n{confidence}", fillcolor="{fill}", tooltip="{note}"];')
+                for edge in valid_edges:
+                    relation = str(edge.get("relation", "Uncertain")).replace('"', "'")
+                    confidence = str(edge.get("confidence", "Unverified"))
+                    style = "solid" if confidence in ("Established", "Probable") else "dashed"
+                    dot.append(f'"{edge["source"]}" -> "{edge["target"]}" [label="{relation}", style="{style}"];')
+                dot.append("}")
+                st.graphviz_chart("\n".join(dot), use_container_width=True)
+                st.caption("Solid lines: Established/Probable. Dashed lines: Debated, Speculative or Unverified. Node colour indicates confidence; the legend below explains it.")
+                st.markdown("**সম্পর্কের ব্যাখ্যা / Relationship details**")
+                for index, edge in enumerate(valid_edges, 1):
+                    left = node_by_id[edge["source"]]["label"]
+                    right = node_by_id[edge["target"]]["label"]
+                    st.markdown(f"**{index}. {left} → {right}** · {edge.get('relation', 'Uncertain')} · *{edge.get('confidence', 'Unverified')}*")
+                    st.write(edge.get("explanation", ""))
+                st.markdown("**Confidence legend**")
+                st.write("Established = well-supported; Probable = supported but not conclusive; Debated = scholarly disagreement; Speculative = tentative proposal; Unverified = not adequately checked.")
+            else:
+                st.info("বিশ্বস্ত সম্পর্কের পর্যাপ্ত তথ্য পাওয়া যায়নি; তাই মানচিত্র তৈরি করা হয়নি।")
+            st.markdown("**Methodology**")
+            st.write(data.get("methodology", ""))
+            st.markdown("**Limitations and unresolved questions**")
+            st.write(data.get("limitations", ""))
+            if sources:
+                st.markdown("**Research sources**")
+                for source in sources:
+                    st.markdown(f"- [{source.get('title') or source['url']}]({source['url']})")
+            if st.button("এই word network Research Library-তে সংরক্ষণ করুন", key="network_save_library"):
+                add_to_research_library({
+                    "kind": "Word Family & Concept Network", "word": word,
+                    "title": f"Word family network: {word}", "language": language,
+                    "mode": "Comparative linguistic research",
+                    "sections": [
+                        ["Nodes", json.dumps(nodes, ensure_ascii=False, indent=2)],
+                        ["Edges", json.dumps(valid_edges, ensure_ascii=False, indent=2)],
+                        ["Methodology", data.get("methodology", "")],
+                        ["Limitations", data.get("limitations", "")]
+                    ],
+                    "sources": [{"title": str(x.get("title", "")), "url": str(x.get("url", ""))} for x in sources],
+                })
+                st.success("Word network saved to Research Library.")
+
+
 render_expression_explorer()
 
 render_word_comparison()
 render_research_notebook()
 
 render_corpus_frequency_research()
+
+render_word_family_network()
