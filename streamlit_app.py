@@ -1810,7 +1810,9 @@ def render_word_family_network():
                     relation = str(edge.get("relation", "Uncertain")).replace('"', "'")
                     confidence = str(edge.get("confidence", "Unverified"))
                     style = "solid" if confidence in ("Established", "Probable") else "dashed"
-                    dot.append(f'"{edge["source"]}" -> "{edge["target"]}" [label="{relation}", style="{style}"];')
+                    edge_confidence = str(edge.get("confidence", "Unverified"))
+                    edge_label = f"{relation}\\n{edge_confidence}"
+                    dot.append(f'"{edge["source"]}" -> "{edge["target"]}" [label="{edge_label}", style="{style}"];')
                 dot.append("}")
                 st.graphviz_chart("\n".join(dot), use_container_width=True)
                 st.caption("Solid lines: Established/Probable. Dashed lines: Debated, Speculative or Unverified. Node colour indicates confidence; the legend below explains it.")
@@ -1848,6 +1850,158 @@ def render_word_family_network():
                 st.success("Word network saved to Research Library.")
 
 
+
+def research_semantic_evolution(word: str, language: str):
+    """Research dated changes in a word's sense using grounded web search."""
+    api_key = st.secrets["GEMINI_API_KEY"]
+    language_name = "Bengali" if language == "Bengali" else "English"
+    prompt = f"""Investigate the semantic history of the exact {language_name} word “{word}”.
+Use Google Search grounding. Return only JSON matching the schema.
+Focus on how the word's MEANING changed, not merely a list of appearances or its etymology.
+Find dated, traceable evidence for distinct senses across historical periods when possible. Prioritise historical dictionaries, scholarly etymological dictionaries, digitised primary texts, academic corpora and scholarly publications. For Bengali, investigate documented stages and sources relevant to Bengali; do not assume Sanskrit derivation without evidence. For English, consult accessible historical dictionary entries and historical text collections.
+Return 2–10 chronological sense stages only when evidence supports them. Each stage: date_or_period (retain c., circa, uncertain or range exactly), sense (concise meaning in {language_name}), change_type (choose: semantic narrowing, semantic broadening, metaphorical extension, metonymic extension, pejoration, amelioration, borrowing-related shift, continuity, uncertain), context (short explanation), quotation (short exact quotation only if a source directly displays it; otherwise empty), work_or_source (title/author or dictionary), dating_basis (publication date, manuscript date, composition date or dictionary attestation—distinguish them), evidence_class (primary text, historical dictionary, scholarly study, corpus, secondary source, unverified lead), source_url (exact URL).
+Do not invent quotations, dates, authors, pages, manuscript readings or URLs. Do not treat a first known surviving attestation as the date the word originated. Distinguish date of composition from date of surviving manuscript/edition. Do not force a linear evolution if meanings coexisted. If evidence is sparse, return fewer stages and explain.
+Also return current_senses (string), interpretation (string), research_gaps (string), limitations (string). Every source_url must be an actual source URL; the UI will separately check whether it appears in Google Search citations. Write explanations in {language_name}."""
+    schema = {
+        "type": "object",
+        "properties": {
+            "stages": {"type": "array", "items": {"type": "object", "properties": {
+                "date_or_period": {"type": "string"}, "sense": {"type": "string"},
+                "change_type": {"type": "string"}, "context": {"type": "string"},
+                "quotation": {"type": "string"}, "work_or_source": {"type": "string"},
+                "dating_basis": {"type": "string"}, "evidence_class": {"type": "string"},
+                "source_url": {"type": "string"}
+            }, "required": ["date_or_period", "sense", "change_type", "context", "quotation", "work_or_source", "dating_basis", "evidence_class", "source_url"]}},
+            "current_senses": {"type": "string"}, "interpretation": {"type": "string"},
+            "research_gaps": {"type": "string"}, "limitations": {"type": "string"}
+        },
+        "required": ["stages", "current_senses", "interpretation", "research_gaps", "limitations"]
+    }
+    response = requests.post(
+        API_URL,
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        json={"model": MODEL, "input": prompt, "tools": [{"type": "google_search"}],
+              "generation_config": {"thinking_level": "medium"},
+              "response_format": {"type": "text", "mime_type": "application/json", "schema": schema}},
+        timeout=(20, 240),
+    )
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise RuntimeError("Semantic evolution response could not be read.") from exc
+    if not response.ok:
+        error = result.get("error", {})
+        raise RuntimeError(error.get("message", f"Research request failed ({response.status_code})"))
+    output_text, sources = "", []
+    for step in result.get("steps", []):
+        if step.get("type") != "model_output":
+            continue
+        for block in step.get("content", []):
+            if block.get("type") == "text":
+                output_text += block.get("text", "")
+                for annotation in block.get("annotations", []):
+                    url = annotation.get("url")
+                    if annotation.get("type") == "url_citation" and isinstance(url, str):
+                        sources.append({"url": url, "title": annotation.get("title") or urlparse(url).netloc})
+    if not output_text:
+        output_text = result.get("output_text", "")
+    output_text = output_text.strip()
+    if output_text.startswith("```"):
+        output_text = output_text.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+    try:
+        data = json.loads(output_text)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Semantic evolution result was not valid JSON.") from exc
+    unique_sources = {item["url"].rstrip("/"): item for item in sources}
+    return data, list(unique_sources.values())
+
+
+def render_semantic_evolution_explorer():
+    with st.expander("🕰️ Semantic Evolution Explorer — শব্দার্থের ঐতিহাসিক বিবর্তন", expanded=False):
+        st.write(
+            "একটি শব্দের অর্থ বিভিন্ন যুগে কীভাবে বদলেছে, কোন অর্থ পাশাপাশি টিকে ছিল, "
+            "এবং কোন পরিবর্তনের পক্ষে কী ধরনের ঐতিহাসিক প্রমাণ আছে—তা অনুসন্ধান করুন।"
+        )
+        st.caption(
+            "এটি বিদ্যমান Historical Text Explorer-এর বিকল্প নয়: এখানে মূল লক্ষ্য অর্থের পরিবর্তন। "
+            "প্রথম পাওয়া লিখিত উদাহরণ শব্দটির প্রকৃত জন্মতারিখ প্রমাণ করে না।"
+        )
+        with st.form("semantic_evolution_form", clear_on_submit=False):
+            semantic_language = st.radio("ভাষা / Language", ["Bengali", "English"], horizontal=True, key="semantic_evolution_language")
+            semantic_word = st.text_input("শব্দ / Word", max_chars=80, placeholder="যেমন: আলো / light", key="semantic_evolution_word")
+            semantic_submit = st.form_submit_button("শব্দার্থের বিবর্তন অনুসন্ধান করুন", type="primary", use_container_width=True)
+        if semantic_submit:
+            if not semantic_word.strip():
+                st.warning("একটি শব্দ লিখুন। / Please enter a word.")
+            else:
+                try:
+                    with st.spinner("ঐতিহাসিক অর্থ, তারিখ ও উৎস যাচাই করে অনুসন্ধান চলছে…"):
+                        data, sources = research_semantic_evolution(semantic_word.strip(), semantic_language)
+                    st.session_state["semantic_evolution_result"] = (semantic_word.strip(), semantic_language, data, sources)
+                    st.session_state.pop("semantic_evolution_error", None)
+                except Exception as exc:
+                    st.session_state.pop("semantic_evolution_result", None)
+                    st.session_state["semantic_evolution_error"] = str(exc)
+        if st.session_state.get("semantic_evolution_error"):
+            st.error(st.session_state["semantic_evolution_error"])
+        saved = st.session_state.get("semantic_evolution_result")
+        if saved:
+            word, language, data, sources = saved
+            stages = data.get("stages", []) if isinstance(data.get("stages"), list) else []
+            citation_urls = {x.get("url", "").rstrip("/") for x in sources if x.get("url")}
+            st.markdown(f"### {word} — Semantic history")
+            if stages:
+                for index, stage in enumerate(stages, 1):
+                    st.markdown(f"#### {index}. {stage.get('date_or_period', 'Date uncertain')} · {stage.get('sense', '')}")
+                    st.caption(f"{stage.get('change_type', 'Change type uncertain')} · {stage.get('evidence_class', 'Evidence class unspecified')}")
+                    st.write(stage.get("context", ""))
+                    if stage.get("quotation"):
+                        st.markdown("> " + str(stage["quotation"]))
+                    st.write(
+                        f"**Work/source:** {stage.get('work_or_source', 'Not specified')}  \n"
+                        f"**Dating basis:** {stage.get('dating_basis', 'Not specified')}"
+                    )
+                    url = str(stage.get("source_url", "")).strip()
+                    if url.startswith(("https://", "http://")):
+                        st.markdown(f"[Open source]({url})")
+                        if url.rstrip("/") in citation_urls:
+                            st.caption("URL appears in this search's Google Search citation list; this is not independent proof of the quotation.")
+                        else:
+                            st.warning("This URL was not found in the Google Search citation list returned for this search. Treat this stage as requiring verification.")
+                    else:
+                        st.warning("No usable source URL supplied; this stage needs verification.")
+            else:
+                st.info("যাচাইযোগ্য dated semantic stages পাওয়া যায়নি। এটি নিজেই একটি গুরুত্বপূর্ণ research gap।")
+            st.markdown("**Current senses / বর্তমান অর্থ**")
+            st.write(data.get("current_senses", ""))
+            st.markdown("**Interpretation / অর্থ-পরিবর্তনের ব্যাখ্যা**")
+            st.write(data.get("interpretation", ""))
+            st.markdown("**Research gaps / আরও কী জানা প্রয়োজন**")
+            st.write(data.get("research_gaps", ""))
+            st.markdown("**Limitations / সীমাবদ্ধতা**")
+            st.write(data.get("limitations", ""))
+            if sources:
+                with st.expander("Google Search citations returned"):
+                    for source in sources:
+                        st.markdown(f"- [{source.get('title') or source['url']}]({source['url']})")
+            if st.button("এই Semantic Evolution report Research Library-তে সংরক্ষণ করুন", key="semantic_evolution_save"):
+                report_sections = [
+                    ["Chronological semantic stages", json.dumps(stages, ensure_ascii=False, indent=2)],
+                    ["Current senses", data.get("current_senses", "")],
+                    ["Interpretation", data.get("interpretation", "")],
+                    ["Research gaps", data.get("research_gaps", "")],
+                    ["Limitations", data.get("limitations", "")],
+                ]
+                add_to_research_library({
+                    "kind": "Semantic Evolution Research", "word": word,
+                    "title": f"Semantic evolution: {word}", "language": language,
+                    "mode": "Grounded semantic history",
+                    "sections": report_sections,
+                    "sources": sources,
+                })
+                st.success("Semantic evolution report saved to Research Library.")
+
+
 render_expression_explorer()
 
 render_word_comparison()
@@ -1856,3 +2010,5 @@ render_research_notebook()
 render_corpus_frequency_research()
 
 render_word_family_network()
+
+render_semantic_evolution_explorer()
