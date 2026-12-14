@@ -415,12 +415,32 @@ st.markdown(
     unsafe_allow_html=True,
 )
 st.markdown(
-    '<div class="hero"><div class="eyebrow">ওয়েব সূত্রসহ ভাষা বিশ্লেষণ</div>'
-    '<h1>শব্দের গঠন ও অর্থ বুঝুন</h1>'
-    '<p class="muted">বাংলা শব্দ লিখুন। গঠন, ব্যুৎপত্তি, অর্থ, পদ, সমার্থক ও বিপরীতার্থক শব্দ একসঙ্গে দেখুন।</p>'
+    '<div class="hero"><div class="eyebrow">BILINGUAL LINGUISTIC RESEARCH WORKSPACE · দ্বিভাষিক ভাষা-গবেষণা</div>'
+    '<h1>শব্দের গঠন, ইতিহাস ও অর্থের বিবর্তন</h1>'
+    '<p class="muted">বাংলা ও English—দুই ভাষার শব্দ নিয়ে অভিধান, ব্যুৎপত্তি, ঐতিহাসিক ব্যবহার, corpus, সাহিত্য, তুলনামূলক ভাষাতত্ত্ব ও গবেষণা-প্রতিবেদন তৈরি করুন।</p>'
     '<p class="muted">Created &amp; Maintained by NilanjanC</p></div>',
     unsafe_allow_html=True,
 )
+st.markdown("""
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:1rem 0 1.2rem">
+ <div style="background:#fffefa;border:1px solid #d8cdbd;border-top:4px solid #8c3949;border-radius:14px;padding:18px">
+  <div style="font-size:1.35rem;font-weight:700;color:#182c44">বাংলা শব্দ বিশ্লেষণ</div>
+  <div style="font-size:.95rem;color:#5f6872;margin:.3rem 0 .7rem">Bengali Word Research</div>
+  <div style="color:#39495a;line-height:1.7">শব্দগঠন · ব্যুৎপত্তি · অর্থ · উপভাষা · ঐতিহাসিক পাঠ · সাহিত্যিক ব্যবহার · প্রমাণ ও গ্রন্থপঞ্জি</div>
+  <div style="margin-top:.7rem;font-weight:600;color:#8c3949">বাংলা শব্দ লিখুন নিচের প্রথম অনুসন্ধান বাক্সে ↓</div>
+ </div>
+ <div style="background:#fffefa;border:1px solid #d8cdbd;border-top:4px solid #355c7e;border-radius:14px;padding:18px">
+  <div style="font-size:1.35rem;font-weight:700;color:#182c44">English Word Analysis</div>
+  <div style="font-size:.95rem;color:#5f6872;margin:.3rem 0 .7rem">English Dictionary &amp; Etymology Research</div>
+  <div style="color:#39495a;line-height:1.7">Meaning · Word formation · Etymology · PIE roots · Historical texts · Semantic change · Literature · Comparative linguistics</div>
+  <div style="margin-top:.7rem;font-weight:600;color:#355c7e">Enter an English word in the English research panel below ↓</div>
+ </div>
+</div>
+<div style="background:#f0eee8;border-radius:12px;padding:14px 18px;margin-bottom:1rem;color:#39495a">
+ <strong>One word opens many research paths / একটি শব্দ থেকে বহু গবেষণার পথ</strong><br>
+ Quick dictionary analysis · Standard source-based research · Deep Research · Corpus &amp; frequency · Historical timeline · Semantic evolution · Literature &amp; culture · Word networks · Multilingual comparison · Hypothesis notebook · Academic PDF reports.
+</div>
+""", unsafe_allow_html=True)
 
 @st.dialog("অনুদান করুন", width="large")
 def donation_dialog() -> None:
@@ -1063,6 +1083,8 @@ def render_historical_source_audit(data: dict, sources: list, language: str = "B
             st.caption("এই অনুসন্ধানে Google Search citation পাওয়া যায়নি।" if bengali else "No Google Search citations were returned.")
 
 
+st.markdown("## 1 · বাংলা শব্দ বিশ্লেষণ / Bengali Word Analysis")
+st.caption("বাংলা শব্দের জন্য নিচের অনুসন্ধান বাক্স ব্যবহার করুন। English শব্দের জন্য একটু নিচে আলাদা English panel রয়েছে।")
 st.markdown("### গবেষণার স্তর / Research mode")
 research_mode = st.radio(
     "কতটা বিস্তারিত বিশ্লেষণ চান?",
@@ -1078,7 +1100,7 @@ research_mode = st.radio(
 st.info(MODE_DESCRIPTIONS[research_mode])
 
 with st.form("word-search", clear_on_submit=False):
-    word = st.text_input("বাংলা শব্দ", placeholder="একটি বাংলা শব্দ লিখুন…", max_chars=80)
+    word = st.text_input("বাংলা শব্দ / Bengali word", placeholder="একটি বাংলা শব্দ লিখুন…", max_chars=80)
     submitted = st.form_submit_button("বাংলা শব্দ বিশ্লেষণ  →", type="primary", use_container_width=True)
 
 if submitted:
@@ -1411,11 +1433,12 @@ with st.expander("📜 Historical Text Explorer — ঐতিহাসিক প
             st.toast("ঐতিহাসিক গবেষণাটি Research Library-তে সংরক্ষিত হয়েছে।")
             st.rerun()
 
-with st.expander("Optional: English Word Etymology — ইংরেজি শব্দের বিশ্লেষণ"):
-    st.write("ইংরেজি শব্দের অর্থ, গঠন, উৎপত্তি, PIE root এবং প্রাচীন ভাষার তুলনা জানতে চাইলে এখানে লিখুন।")
+with st.expander("## 2 · English Word Analysis & Etymology — ইংরেজি শব্দ বিশ্লেষণ", expanded=True):
+    st.markdown("**English words are fully supported too.** Enter an English word to explore its meaning, morphology, origin, PIE roots, historical usage and related language families. The same Quick, Standard and Deep Research modes apply.")
+    st.caption("You can also explore English historical texts, corpus frequency, semantic evolution, literature, word networks and multilingual comparisons in the research tools below.")
     with st.form("english-word-search", clear_on_submit=False):
-        english_word = st.text_input("English word", placeholder="Enter an English word…", max_chars=80)
-        english_submitted = st.form_submit_button("Analyse English word  →", type="primary", use_container_width=True)
+        english_word = st.text_input("Enter an English word / ইংরেজি শব্দ লিখুন", placeholder="e.g. light, hope, language, mother", max_chars=80)
+        english_submitted = st.form_submit_button("Analyse English Word  →", type="primary", use_container_width=True)
     if english_submitted:
         if not english_word.strip():
             st.warning("Please enter an English word.")
