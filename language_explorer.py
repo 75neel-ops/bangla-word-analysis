@@ -83,7 +83,7 @@ def render_language_explorer(st, requests, api_url, model, add_to_library):
         tabs=st.tabs(["🕰️ Historical Timeline","🗺️ Dialect Explorer","🌍 Word Migration","🔊 Pronunciation Lab"])
         configs=[
           ("timeline","Historical Word Timeline","Historical Word Timeline",TIMELINE,
-           "Create a chronological timeline of attested forms and meanings. Distinguish composition, manuscript, publication and dictionary dates. Mark reconstructed forms clearly. Do not treat earliest surviving attestation as the word's birth date.",
+           "Create a chronological timeline of attested forms and meanings; assign sequence numbers starting at 1 in chronological order. Distinguish composition, manuscript, publication and dictionary dates. Mark reconstructed forms clearly. Do not treat earliest surviving attestation as the word's birth date.",
            "stages"),
           ("dialect","Dialect & Regional Explorer","Dialect & Regional Usage",DIALECT,
            "Find documented regional and social variants. For Bengali consider Rarhi, Bangal, Varendri, Manbhumi, Sylheti and Chittagonian only where sources support them. Give exact forms and pronunciation only when documented. Never invent dialect words.",
@@ -138,7 +138,7 @@ def render_language_explorer(st, requests, api_url, model, add_to_library):
                             dot.append(f'n{i} [label="{label}"]; ')
                             if i: dot.append(f"n{i-1} -> n{i};")
                         dot.append("}")
-                        st.graphviz_chart("\\n".join(dot),use_container_width=True)
+                        st.graphviz_chart("\n".join(dot),use_container_width=True)
                     st.write(data.get("summary",""))
                     st.warning(data.get("uncertainties",""))
                     st.caption(data.get("method",""))
@@ -163,6 +163,15 @@ def render_language_explorer(st, requests, api_url, model, add_to_library):
                             st.write(item.get("process",""))
                             st.caption("Evidence: "+item.get("evidence",""))
                             if item.get("url","").startswith("http"): st.markdown("[Open evidence]("+item["url"]+")")
+                    if steps:
+                        dot=["digraph Migration {","graph [rankdir=LR, bgcolor=\"transparent\", pad=\"0.25\"];","node [shape=box, style=\"rounded,filled\", fillcolor=\"#e4edf5\", color=\"#55738f\", fontname=\"Arial\"];","edge [color=\"#55738f\"];"]
+                        for i,item in enumerate(steps):
+                            label=(str(item.get("language_region",""))+"\\n"+str(item.get("period",""))+"\\n"+str(item.get("form",""))).replace('"', "'")
+                            dot.append(f'n{i} [label="{label}"]; ')
+                            if i: dot.append(f"n{i-1} -> n{i};")
+                        dot.append("}")
+                        st.markdown("**Linguistic journey diagram**")
+                        st.graphviz_chart("\n".join(dot),use_container_width=True)
                     st.write(data.get("summary",""))
                     st.markdown("**Alternative explanations**")
                     st.write(data.get("alternatives",""))
