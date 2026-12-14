@@ -2182,4 +2182,204 @@ def render_literary_cultural_usage_explorer():
 
 render_semantic_evolution_explorer()
 
+
+COMPARATIVE_LANGUAGES = [
+    "Bengali", "English", "Sanskrit", "Pali", "Prakrit", "Apabhramsha",
+    "Hindi", "Persian", "Arabic", "Greek", "Latin", "Old English",
+    "Middle English", "Proto-Indo-European (reconstructed)", "Tamil",
+    "Telugu", "Malayalam", "Kannada", "Austroasiatic language (specify)",
+    "Tibeto-Burman language (specify)", "Other / specify",
+]
+
+
+def research_multilingual_comparison(entries: list):
+    """Compare words across named languages without presuming a shared origin."""
+    api_key = st.secrets["GEMINI_API_KEY"]
+    entry_lines = "\n".join(f"{i+1}. {item['language']}: “{item['word']}”" for i, item in enumerate(entries))
+    prompt = f"""Conduct a comparative-historical linguistic investigation of these exact word forms:
+{entry_lines}
+
+Use Google Search grounding and return JSON only.
+For EACH supplied word, report its attested meaning(s), grammatical/morphological information, documented etymology or origin proposal, earliest reliable evidence you can identify, and evidence limitations. Preserve original scripts; provide transliteration only where useful. Never invent unattested forms, dates, page numbers, dictionary entries, reconstructed roots or quotations. Mark reconstructed forms with an asterisk and identify them explicitly as reconstructions; do not present a reconstruction as an attested word. If an origin cannot be established, say unknown or disputed.
+
+For EVERY relevant pair, classify the relationship using exactly one of:
+Inherited cognates; Direct borrowing; Indirect borrowing; Contact influence; Shared ancestor proposed but unproven; Semantic parallel only; Similar sound only; No established relationship; Insufficient evidence.
+Explain the evidence and confidence (Established, Probable, Debated, Speculative, Unverified). Sound resemblance or similar meaning alone never establishes cognacy. For proposed sound correspondences, state whether they are regular and supported by multiple examples or only a one-word resemblance. Distinguish language-family relationship from borrowing and from universal/typological similarity. Do not assume Austroasiatic, Dravidian, Tibeto-Burman or other macro-family proposals are established if scholarship disputes them. Clearly distinguish attested language forms from reconstructed proto-forms.
+
+Return:
+- word_profiles array: one object per input with word, language, meaning, morphology, origin_status, origin_explanation, earliest_evidence, evidence_limitations.
+- comparisons array: pair_a (input number), pair_b (input number), relationship, confidence, evidence, sound_correspondence, semantic_relationship.
+- overall_conclusion string.
+- research_gaps string.
+- methodology string.
+Each pair_a and pair_b must be the 1-based input numbers, not word strings. Compare only pairs with a meaningful evidence-based question; fewer pairs are acceptable. Write explanatory text in clear English, while preserving all source-language forms/scripts."""
+    schema = {
+        "type": "object",
+        "properties": {
+            "word_profiles": {"type": "array", "items": {"type": "object", "properties": {
+                "word": {"type": "string"}, "language": {"type": "string"}, "meaning": {"type": "string"},
+                "morphology": {"type": "string"}, "origin_status": {"type": "string"},
+                "origin_explanation": {"type": "string"}, "earliest_evidence": {"type": "string"},
+                "evidence_limitations": {"type": "string"}
+            }, "required": ["word", "language", "meaning", "morphology", "origin_status", "origin_explanation", "earliest_evidence", "evidence_limitations"]}},
+            "comparisons": {"type": "array", "items": {"type": "object", "properties": {
+                "pair_a": {"type": "integer"}, "pair_b": {"type": "integer"},
+                "relationship": {"type": "string"}, "confidence": {"type": "string"},
+                "evidence": {"type": "string"}, "sound_correspondence": {"type": "string"},
+                "semantic_relationship": {"type": "string"}
+            }, "required": ["pair_a", "pair_b", "relationship", "confidence", "evidence", "sound_correspondence", "semantic_relationship"]}},
+            "overall_conclusion": {"type": "string"}, "research_gaps": {"type": "string"},
+            "methodology": {"type": "string"}
+        },
+        "required": ["word_profiles", "comparisons", "overall_conclusion", "research_gaps", "methodology"]
+    }
+    response = requests.post(
+        API_URL,
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        json={"model": MODEL, "input": prompt, "tools": [{"type": "google_search"}],
+              "generation_config": {"thinking_level": "medium"},
+              "response_format": {"type": "text", "mime_type": "application/json", "schema": schema}},
+        timeout=(20, 300),
+    )
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise RuntimeError("Comparative research response could not be read.") from exc
+    if not response.ok:
+        error = result.get("error", {})
+        raise RuntimeError(error.get("message", f"Comparative research failed ({response.status_code})"))
+    output_text, sources = "", []
+    for step in result.get("steps", []):
+        if step.get("type") != "model_output":
+            continue
+        for block in step.get("content", []):
+            if block.get("type") == "text":
+                output_text += block.get("text", "")
+                for annotation in block.get("annotations", []):
+                    url = annotation.get("url")
+                    if annotation.get("type") == "url_citation" and isinstance(url, str):
+                        sources.append({"url": url, "title": annotation.get("title") or urlparse(url).netloc})
+    if not output_text:
+        output_text = result.get("output_text", "")
+    output_text = output_text.strip()
+    if output_text.startswith("```"):
+        output_text = output_text.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+    try:
+        data = json.loads(output_text)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Comparative research result was not valid structured JSON.") from exc
+    unique_sources = {item["url"].rstrip("/"): item for item in sources}
+    return data, list(unique_sources.values())
+
+
+def render_multilingual_comparative_lab():
+    with st.expander("🌍 Comparative Linguistic Research Lab — বহুভাষিক তুলনামূলক ভাষাতত্ত্ব", expanded=False):
+        st.write(
+            "২–৪টি ভাষার শব্দ পাশাপাশি রেখে অর্থ, গঠন, সম্ভাব্য উৎস, ধ্বনি-সাদৃশ্য ও ঐতিহাসিক সম্পর্ক পরীক্ষা করুন। "
+            "এটি আগের Compare Two Words-এর বিস্তৃত, বহু-ভাষিক গবেষণা সংস্করণ।"
+        )
+        st.warning(
+            "সতর্কতা: একই রকম শোনালেই শব্দ দুটি cognate নয়। নিয়মিত ধ্বনি-সামঞ্জস্য, ঐতিহাসিক প্রমাণ "
+            "এবং ভাষাতাত্ত্বিক বিশ্লেষণ ছাড়া সাধারণ মিলকে আত্মীয়তা বলা হবে না।"
+        )
+        with st.form("multilingual_comparative_lab_form", clear_on_submit=False):
+            entries = []
+            for index in range(4):
+                st.markdown(f"**শব্দ {index + 1}**")
+                col_word, col_language = st.columns([1, 1])
+                with col_word:
+                    word = st.text_input(
+                        f"Word {index + 1}", max_chars=80,
+                        placeholder="শব্দ লিখুন" if index < 2 else "ঐচ্ছিক",
+                        key=f"multi_compare_word_{index}",
+                    )
+                with col_language:
+                    language = st.selectbox(
+                        f"Language {index + 1}", COMPARATIVE_LANGUAGES,
+                        index=0 if index == 0 else (1 if index == 1 else 0),
+                        key=f"multi_compare_language_{index}",
+                    )
+                entries.append({"word": word.strip(), "language": language})
+            comparison_submit = st.form_submit_button(
+                "তুলনামূলক ভাষাতাত্ত্বিক গবেষণা শুরু করুন",
+                type="primary", use_container_width=True,
+            )
+        if comparison_submit:
+            selected = [item for item in entries if item["word"]]
+            if len(selected) < 2:
+                st.warning("কমপক্ষে দুটি শব্দ ও তাদের ভাষা লিখুন।")
+            elif len({(x["language"], x["word"].casefold()) for x in selected}) != len(selected):
+                st.warning("একই ভাষার একই শব্দ একাধিকবার দেওয়া হয়েছে।")
+            else:
+                try:
+                    with st.spinner("বিভিন্ন ভাষার অভিধান, ঐতিহাসিক সূত্র ও তুলনামূলক গবেষণা যাচাই চলছে…"):
+                        data, sources = research_multilingual_comparison(selected)
+                    st.session_state["multilingual_comparison_result"] = (selected, data, sources)
+                    st.session_state.pop("multilingual_comparison_error", None)
+                except Exception as exc:
+                    st.session_state.pop("multilingual_comparison_result", None)
+                    st.session_state["multilingual_comparison_error"] = str(exc)
+        if st.session_state.get("multilingual_comparison_error"):
+            st.error(st.session_state["multilingual_comparison_error"])
+        saved = st.session_state.get("multilingual_comparison_result")
+        if saved:
+            selected, data, sources = saved
+            profiles = data.get("word_profiles", []) if isinstance(data.get("word_profiles"), list) else []
+            comparisons = data.get("comparisons", []) if isinstance(data.get("comparisons"), list) else []
+            st.markdown("### Word profiles — শব্দ-পরিচিতি")
+            for index, profile in enumerate(profiles):
+                with st.container(border=True):
+                    st.markdown(f"**{profile.get('word', selected[index]['word'] if index < len(selected) else '')}** · {profile.get('language', '')}")
+                    st.write(f"**Meaning:** {profile.get('meaning', '')}")
+                    st.write(f"**Morphology:** {profile.get('morphology', '')}")
+                    st.write(f"**Origin status:** {profile.get('origin_status', '')}")
+                    st.write(profile.get("origin_explanation", ""))
+                    st.write(f"**Earliest evidence:** {profile.get('earliest_evidence', '')}")
+                    st.caption(profile.get("evidence_limitations", ""))
+            st.markdown("### Pairwise historical relationships — পারস্পরিক সম্পর্ক")
+            if comparisons:
+                for item in comparisons:
+                    a = item.get("pair_a")
+                    b = item.get("pair_b")
+                    if not isinstance(a, int) or not isinstance(b, int) or not (1 <= a <= len(selected) and 1 <= b <= len(selected)) or a == b:
+                        continue
+                    left, right = selected[a - 1], selected[b - 1]
+                    with st.container(border=True):
+                        st.markdown(f"**{left['word']} ({left['language']}) ↔ {right['word']} ({right['language']})**")
+                        st.markdown(f"**Relationship:** {item.get('relationship', 'Unclassified')} · **Confidence:** {item.get('confidence', 'Unverified')}")
+                        st.write(item.get("evidence", ""))
+                        st.write(f"**Sound correspondence:** {item.get('sound_correspondence', '')}")
+                        st.write(f"**Semantic relationship:** {item.get('semantic_relationship', '')}")
+            else:
+                st.info("এই শব্দগুলির মধ্যে প্রতিষ্ঠিত pairwise সম্পর্কের যথেষ্ট প্রমাণ পাওয়া যায়নি।")
+            st.markdown("### Overall conclusion")
+            st.write(data.get("overall_conclusion", ""))
+            st.markdown("### Research gaps")
+            st.write(data.get("research_gaps", ""))
+            st.markdown("### Methodology")
+            st.write(data.get("methodology", ""))
+            if sources:
+                st.markdown("### Search citations")
+                for source in sources:
+                    st.markdown(f"- [{source.get('title') or source['url']}]({source['url']})")
+            if st.button("এই Comparative Linguistic report Research Library-তে সংরক্ষণ করুন", key="multi_compare_save"):
+                sections = [
+                    ["Word profiles", json.dumps(profiles, ensure_ascii=False, indent=2)],
+                    ["Pairwise relationships", json.dumps(comparisons, ensure_ascii=False, indent=2)],
+                    ["Overall conclusion", data.get("overall_conclusion", "")],
+                    ["Research gaps", data.get("research_gaps", "")],
+                    ["Methodology", data.get("methodology", "")],
+                ]
+                label = " ↔ ".join(f"{x['word']} ({x['language']})" for x in selected)
+                add_to_research_library({
+                    "kind": "Comparative Linguistic Research", "word": label,
+                    "title": f"Comparative linguistic research: {label}",
+                    "language": "Multilingual", "mode": "Grounded comparative-historical linguistics",
+                    "sections": sections, "sources": sources,
+                })
+                st.success("Comparative linguistic report saved to Research Library.")
+
+
 render_literary_cultural_usage_explorer()
+
+render_multilingual_comparative_lab()
