@@ -12,6 +12,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 from language_explorer import render_language_explorer
 from linguistic_intelligence_lab import render_linguistic_intelligence_lab
+from comparative_linguistics_atlas import render_comparative_linguistics_atlas
 
 MODEL = "gemini-3.8-flash"
 API_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
@@ -2709,3 +2710,4 @@ render_academic_report_studio()
 
 render_language_explorer(st, requests, API_URL, MODEL, add_to_research_library)
 render_linguistic_intelligence_lab(st, requests, API_URL, MODEL, add_to_research_library)
+render_comparative_linguistics_atlas(st, requests, API_URL, MODEL, add_to_research_library)
