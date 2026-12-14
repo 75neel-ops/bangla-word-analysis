@@ -49,8 +49,8 @@ def _s():
 
 TIMELINE={"type":"object","properties":{
  "stages":{"type":"array","items":{"type":"object","properties":{
-  "period":_s(),"form":_s(),"meaning":_s(),"change":_s(),"evidence":_s(),"source":_s(),"url":_s(),"dating_note":_s()},
-  "required":["period","form","meaning","change","evidence","source","url","dating_note"]}},
+  "sequence":{"type":"integer"},"period":_s(),"form":_s(),"meaning":_s(),"change":_s(),"evidence":_s(),"source":_s(),"url":_s(),"dating_note":_s()},
+  "required":["sequence","period","form","meaning","change","evidence","source","url","dating_note"]}},
  "summary":_s(),"uncertainties":_s(),"method":_s()},
  "required":["stages","summary","uncertainties","method"]}
 DIALECT={"type":"object","properties":{
@@ -123,7 +123,7 @@ def render_language_explorer(st, requests, api_url, model, add_to_library):
                 result_word,result_language,data,sources=result
                 st.markdown("### "+result_word+" — "+title)
                 if ident=="timeline":
-                    items=data.get("stages",[])
+                    items=sorted(data.get("stages",[]),key=lambda x:x.get("sequence",0))
                     for item in items:
                         with st.container(border=True):
                             st.markdown("**"+item.get("period","Date uncertain")+" · "+item.get("form","")+"**")
@@ -131,6 +131,14 @@ def render_language_explorer(st, requests, api_url, model, add_to_library):
                             st.caption(item.get("change","")+" · Evidence: "+item.get("evidence",""))
                             st.write(item.get("dating_note",""))
                             if item.get("url","").startswith("http"): st.markdown("[Open source]("+item["url"]+")")
+                    if items:
+                        dot=["digraph Timeline {","graph [rankdir=LR, bgcolor=\"transparent\", pad=\"0.25\"];","node [shape=box, style=\"rounded,filled\", fillcolor=\"#f4eadb\", color=\"#9a7957\", fontname=\"Arial\"];","edge [color=\"#8c3949\"];"]
+                        for i,item in enumerate(items):
+                            label=(str(item.get("period",""))+"\\n"+str(item.get("form",""))+"\\n"+str(item.get("meaning",""))).replace('"', "'")
+                            dot.append(f'n{i} [label="{label}"]; ')
+                            if i: dot.append(f"n{i-1} -> n{i};")
+                        dot.append("}")
+                        st.graphviz_chart("\\n".join(dot),use_container_width=True)
                     st.write(data.get("summary",""))
                     st.warning(data.get("uncertainties",""))
                     st.caption(data.get("method",""))
