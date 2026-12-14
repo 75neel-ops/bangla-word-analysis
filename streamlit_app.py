@@ -1502,7 +1502,212 @@ with st.expander("Optional: English Word Etymology — ইংরেজি শব
                 st.rerun()
 
 
+
+def fetch_leipzig_json(path: str, params: dict | None = None):
+    """Fetch public Leipzig Corpora Collection data without caching."""
+    base = "https://api.wortschatz-leipzig.de/ws"
+    response = requests.get(
+        f"{base}{path}",
+        params=params or {},
+        headers={"Accept": "application/json", "User-Agent": "BanglaWordAnalysis/1.0 (research interface)"},
+        timeout=(10, 35),
+    )
+    response.raise_for_status()
+    return response.json()
+
+
+def _corpus_records(payload):
+    """Normalize the Leipzig available-corpora response across API response shapes."""
+    if isinstance(payload, list):
+        records = payload
+    elif isinstance(payload, dict):
+        records = None
+        for key in ("corpora", "availableCorpora", "corpus", "items", "data", "results"):
+            if isinstance(payload.get(key), list):
+                records = payload[key]
+                break
+        if records is None:
+            records = []
+            for value in payload.values():
+                if isinstance(value, list):
+                    records = value
+                    break
+    else:
+        records = []
+    normalized = []
+    for item in records:
+        if isinstance(item, str):
+            normalized.append({"name": item, "label": item})
+        elif isinstance(item, dict):
+            name = next((item.get(k) for k in ("name", "corpusName", "corpus", "id", "value") if isinstance(item.get(k), str)), None)
+            if name:
+                normalized.append({"name": name, "label": str(item.get("description") or item.get("title") or name)})
+    unique = {}
+    for item in normalized:
+        unique[item["name"]] = item
+    return list(unique.values())
+
+
+def _render_corpus_payload(payload, title):
+    st.markdown(f"#### {title}")
+    if isinstance(payload, dict):
+        preferred = ("frequency", "count", "rank", "frequencyClass", "sentences", "result", "results", "word", "wordform")
+        shown = False
+        for key in preferred:
+            if key in payload:
+                st.write(f"**{key}:**")
+                value = payload[key]
+                if isinstance(value, (dict, list)):
+                    st.json(value)
+                else:
+                    st.write(value)
+                shown = True
+        if not shown:
+            st.json(payload)
+    elif isinstance(payload, list):
+        if not payload:
+            st.info("এই corpus-এ প্রদর্শনের মতো ফল পাওয়া যায়নি।")
+        else:
+            for item in payload[:12]:
+                if isinstance(item, (dict, list)):
+                    st.json(item)
+                else:
+                    st.write(item)
+    else:
+        st.write(payload)
+
+
+def render_corpus_frequency_research():
+    with st.expander("📊 Corpus & Frequency Research — করপাসে শব্দের ব্যবহার ও frequency", expanded=False):
+        st.write(
+            "বাস্তব ডিজিটাল text corpus-এ শব্দটি কতবার পাওয়া যায়, কোন বাক্যে ব্যবহৃত হয়েছে "
+            "এবং কোন শব্দ তার আশেপাশে আসে—তা অনুসন্ধান করুন। এটি AI-অনুমান নয়; নির্বাচিত corpus-এর "
+            "নিজস্ব পরিসংখ্যান।"
+        )
+        st.caption(
+            "Data provider: Leipzig Corpora Collection (Universität Leipzig). Corpus-এর সময়কাল, "
+            "ধরন ও আকার অনুযায়ী frequency বদলায়। একটি corpus-এর সংখ্যা সমগ্র ভাষার মোট ব্যবহার নয়।"
+        )
+        with st.form("corpus_frequency_form", clear_on_submit=False):
+            corpus_language = st.radio("গবেষণার ভাষা / Language", ["Bengali", "English"], horizontal=True, key="corpus_language")
+            corpus_word = st.text_input(
+                "যে শব্দটি খুঁজবেন / Word to investigate",
+                max_chars=80,
+                placeholder="যেমন: আলো / মানুষ অথবা light / change",
+                key="corpus_frequency_word",
+            )
+            corpus_submit = st.form_submit_button("করপাসে অনুসন্ধান করুন / Search corpus", type="primary", use_container_width=True)
+
+        if corpus_submit:
+            if not corpus_word.strip():
+                st.warning("অনুগ্রহ করে একটি শব্দ লিখুন। / Please enter a word.")
+            else:
+                try:
+                    with st.spinner("Leipzig corpus তালিকা ও শব্দের তথ্য আনা হচ্ছে…"):
+                        available = _corpus_records(fetch_leipzig_json("/corpora/availableCorpora"))
+                    lang_prefixes = ("ben", "ben_", "bn") if corpus_language == "Bengali" else ("eng", "eng_")
+                    candidates = [
+                        item for item in available
+                        if item["name"].lower().startswith(lang_prefixes)
+                    ]
+                    if not candidates:
+                        candidates = [
+                            item for item in available
+                            if corpus_language.lower() in (item["name"] + " " + item["label"]).lower()
+                        ]
+                    if not candidates:
+                        raise RuntimeError(
+                            "Leipzig API থেকে এই ভাষার corpus নাম শনাক্ত করা যায়নি। API-এর corpus তালিকা বা ভাষার কোড বদলে থাকতে পারে।"
+                        )
+                    st.session_state["corpus_frequency_candidates"] = candidates
+                    st.session_state["corpus_frequency_query"] = (corpus_word.strip(), corpus_language)
+                    st.session_state.pop("corpus_frequency_error", None)
+                    st.session_state.pop("corpus_frequency_result", None)
+                except Exception as exc:
+                    st.session_state.pop("corpus_frequency_result", None)
+                    st.session_state["corpus_frequency_error"] = str(exc)
+
+        if st.session_state.get("corpus_frequency_error"):
+            st.error("Corpus query could not be completed: " + st.session_state["corpus_frequency_error"])
+
+        candidates = st.session_state.get("corpus_frequency_candidates", [])
+        query = st.session_state.get("corpus_frequency_query")
+        if candidates and query:
+            word, language = query
+            labels = [f'{item["name"]} — {item["label"]}' for item in candidates]
+            selected_label = st.selectbox(
+                "কোন corpus ব্যবহার করবেন? / Select a corpus",
+                labels,
+                key="corpus_frequency_selected",
+                help="প্রতিটি corpus-এর সময়কাল ও text source আলাদা হতে পারে। সম্ভব হলে news, web বা mixed corpus-এর মধ্যে উপযুক্তটি বেছে নিন।",
+            )
+            selected = candidates[labels.index(selected_label)]["name"]
+            if st.button("নির্বাচিত corpus-এ শব্দটি বিশ্লেষণ করুন", key="run_corpus_frequency"):
+                try:
+                    with st.spinner("Frequency, concordance examples and neighbouring words সংগ্রহ করা হচ্ছে…"):
+                        result = {
+                            "corpus": selected,
+                            "word": word,
+                            "frequency": fetch_leipzig_json(f"/words/{selected}/word/{requests.utils.quote(word, safe='')}", {"limit": 10}),
+                            "sentences": fetch_leipzig_json(f"/sentences/{selected}/sentences/{requests.utils.quote(word, safe='')}", {"limit": 10}),
+                            "left": fetch_leipzig_json(f"/cooccurrences/{selected}/leftcooccurrences/{requests.utils.quote(word, safe='')}", {"limit": 10}),
+                            "right": fetch_leipzig_json(f"/cooccurrences/{selected}/rightcooccurrences/{requests.utils.quote(word, safe='')}", {"limit": 10}),
+                        }
+                    st.session_state["corpus_frequency_result"] = result
+                    st.session_state.pop("corpus_frequency_error", None)
+                except Exception as exc:
+                    st.session_state.pop("corpus_frequency_result", None)
+                    st.session_state["corpus_frequency_error"] = str(exc)
+            result = st.session_state.get("corpus_frequency_result")
+            if result and result.get("word") == word and result.get("corpus") == selected:
+                st.markdown(f"### {result['word']} — {result['corpus']}")
+                _render_corpus_payload(result["frequency"], "Word frequency and rank")
+                _render_corpus_payload(result["sentences"], "Corpus sentence examples")
+                with st.expander("Neighbouring words / সহপ্রয়োগ"):
+                    _render_corpus_payload(result["left"], "Words immediately to the left")
+                    _render_corpus_payload(result["right"], "Words immediately to the right")
+                st.info(
+                    "Interpretation: ফলাফলটি কেবল নির্বাচিত corpus-এর মধ্যে এই বানান/word-form-এর উপস্থিতি দেখায়। "
+                    "Inflected forms, spelling variants, homographs, OCR errors এবং corpus composition-এর কারণে "
+                    "মোট frequency বা অর্থভিত্তিক ব্যবহার আলাদা হতে পারে।"
+                )
+                if st.button("এই corpus গবেষণা Research Library-তে সংরক্ষণ করুন", key="save_corpus_frequency"):
+                    sections = [
+                        ("Corpus frequency", json.dumps(result["frequency"], ensure_ascii=False, indent=2)),
+                        ("Sentence examples", json.dumps(result["sentences"], ensure_ascii=False, indent=2)),
+                        ("Left co-occurrences", json.dumps(result["left"], ensure_ascii=False, indent=2)),
+                        ("Right co-occurrences", json.dumps(result["right"], ensure_ascii=False, indent=2)),
+                        ("Method and limitations", "Leipzig Corpora Collection API; exact queried word form; corpus-specific counts only; no claim of whole-language frequency."),
+                    ]
+                    add_to_research_library({
+                        "kind": "Corpus & Frequency Research",
+                        "word": result["word"],
+                        "title": f'Corpus research: {result["word"]}',
+                        "language": language,
+                        "mode": "Live corpus query",
+                        "sections": [[heading, content] for heading, content in sections],
+                        "sources": [
+                            {"title": "Leipzig Corpora Collection REST API", "url": "https://api.wortschatz-leipzig.de/ws/swagger-ui/index.html"},
+                            {"title": "Leipzig Corpora Collection statistics", "url": "https://cls.wortschatz-leipzig.de/en"},
+                        ],
+                    })
+                    st.success("Corpus report saved to Research Library.")
+
+        st.markdown("**Other corpus resources / অতিরিক্ত করপাসের প্রবেশদ্বার**")
+        st.markdown(
+            "- [CIIL / LDC-IL Bengali Gold Standard Raw Text Corpus](https://oap.ciil.org/products) — catalogue entry; access and licensing conditions may apply.\n"
+            "- [English-Corpora.org](https://www.english-corpora.org/) — large English corpora; some access and reuse conditions apply.\n"
+            "- [Leipzig Corpora Collection](https://cls.wortschatz-leipzig.de/en) — language and corpus statistics."
+        )
+        st.caption(
+            "The live query uses the Leipzig API only. Other links are research entry points, not additional live data feeds. "
+            "No frequency result is generated when the API cannot provide one."
+        )
+
+
 render_expression_explorer()
 
 render_word_comparison()
 render_research_notebook()
+
+render_corpus_frequency_research()
