@@ -313,6 +313,7 @@ def render_pdf_export(button_label: str, pdf_key: str, filename: str, title: str
         )
 
 FIELDS = [
+    ("linguistic_profile", "সম্পূর্ণ ভাষাতাত্ত্বিক প্রোফাইল / Complete Linguistic Profile"),
     ("letter_analysis", "বর্ণ বিশ্লেষণ"),
     ("prakriti", "প্রকৃতি / মূল শব্দ"),
     ("prefix", "উপসর্গ"),
@@ -343,12 +344,12 @@ FIELDS = [
 
 MODE_FIELDS = {
     "Quick": [
-        "letter_analysis", "formation_analysis", "semantic_analysis",
+        "linguistic_profile", "letter_analysis", "formation_analysis", "semantic_analysis",
         "synonyms", "antonyms", "part_of_speech", "syntax_analysis",
         "reliability_note", "evidence_panel",
     ],
     "Standard": [
-        "letter_analysis", "prakriti", "prefix", "suffix", "anusarga",
+        "linguistic_profile", "letter_analysis", "prakriti", "prefix", "suffix", "anusarga",
         "formation_analysis", "origin_analysis",
         "semantic_analysis", "synonyms", "antonyms", "part_of_speech",
         "syntax_analysis", "historical_semantics", "phonology_orthography",
@@ -467,7 +468,7 @@ def build_prompt(word: str, language: str = "Bengali", mode: str = "Standard") -
 বিশ্লেষণের নিয়ম:
 - প্রাচীন/প্রাকৃত/সংস্কৃত লিপির রূপ বা transliteration নির্ভরযোগ্য অভিধান/edition-এ হুবহু যাচাই ছাড়া লিখবেন না। বাংলা “আলো”-র ক্ষেত্রে উৎসে সমর্থিত হলে Sanskrit आलोक (āloka) → Prakrit 𑀆𑀮𑁄𑀅 (āloa) → Bengali আলো (ālo) পথটি উদাহরণ হিসেবে উল্লেখ করা যেতে পারে; “আলোচ” বা অন্য অযাচাইকৃত রূপ লিখবেন না। এই উদাহরণ অন্য শব্দে সাধারণীকরণ করবেন না।
 - প্রত্যেক confidence label কেবল তার ঠিক আগের দাবিটির জন্য প্রযোজ্য হবে; এক label দিয়ে একাধিক ভিন্ন দাবিকে একই মাত্রায় নিশ্চিত দেখাবেন না।
-- বর্ণ বিশ্লেষণে বানানের অক্ষর, কারচিহ্ন ও যুক্তবর্ণ আলাদা করে দেখান; বানানভুল ধরে নিলে জানান।
+- linguistic_profile-এ একটি সংক্ষিপ্ত, সুনির্দিষ্ট structured profile দিন: (১) standard pronunciation ও IPA, (২) syllable division, (৩) part of speech ও প্রাসঙ্গিক grammatical category, (৪) প্রযোজ্য inflectional forms/paradigm, (৫) word-formation type—যেমন simple, derived, compound, inflected বা borrowed, (৬) register/usage labels—যেমন formal, colloquial, literary, archaic, regional, technical। Bengali-তে সাধু/চলিত ও প্রাসঙ্গিক আঞ্চলিক রূপ আলাদা করুন; English-এ প্রাসঙ্গিক হলে British/American pronunciation বা spelling variant দিন। কোনো বৈশিষ্ট্য ভাষাটিতে প্রযোজ্য না হলে “প্রযোজ্য নয়” বলুন; নির্ভরযোগ্য তথ্য না থাকলে “যাচাই প্রয়োজন” লিখুন। IPA, syllable division, dialect label বা inflection অনুমান করে নিশ্চিত তথ্য হিসেবে লিখবেন না।
 - প্রকৃতি/মূল শব্দ, উপসর্গ, প্রত্যয়, অনুসর্গ, শব্দগঠন এবং সন্ধি—প্রতিটি আলাদা করে বিচার করুন। কোনোটি প্রযোজ্য না হলে “প্রযোজ্য নয়” বলুন; কল্পিত উপাদান বানাবেন না।
 - উৎপত্তিগত বিশ্লেষণে উৎসভাষা বা ঐতিহাসিক পরিবর্তনের দাবির পাশে নির্ভরযোগ্য সূত্রের ভিত্তি দিন; নিশ্চিত না হলে অনিশ্চয়তা স্পষ্ট করুন।
 - তুলনামূলক ব্যুৎপত্তি (comparative_etymology) অংশে Bengali শব্দটির সম্ভাব্য ইতিহাসকে বিশ্ব ভাষাপরিবারের প্রেক্ষিতে অনুসন্ধান করুন। অন্তর্ভুক্তির ক্ষেত্র: Indo-European/PIE, Austroasiatic (Munda/Kol সহ), Dravidian, Afro-Asiatic (Semitic, Egyptian, Berber, Cushitic, Chadic, Omotic), Turkic, Sino-Tibetan, Japonic, Austronesian (Malayic সহ), Australian language families, Niger-Congo এবং অন্যান্য প্রাসঙ্গিক পরিবার। সব পরিবারের জন্য জোর করে শব্দ দেবেন না; প্রমাণ না থাকলে তা স্পষ্টভাবে লিখুন।
@@ -1281,7 +1282,8 @@ def render_analysis(result_key: str, section_title: str, language: str = "Bengal
                     for item in unassigned:
                         st.markdown(f"- [{item['title']}]({item['url']})")
     pdf_sections = [(label if language == "Bengali" else {
-        "synonyms": "Synonyms", "antonyms": "Antonyms", "historical_semantics": "Historical Semantics",
+        "linguistic_profile": "Complete Linguistic Profile",
+                        "synonyms": "Synonyms", "antonyms": "Antonyms", "historical_semantics": "Historical Semantics",
         "textual_evidence": "Textual Evidence & Quotations", "bibliography": "Bibliography",
         "phonology_orthography": "Phonology, IPA & Spelling History", "dialectology_register": "Dialects & Register",
         "grammar_morphology": "Grammar & Morphology", "collocations_idioms": "Collocations, Idioms & Proverbs",
